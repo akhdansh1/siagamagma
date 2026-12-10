@@ -47,6 +47,18 @@ Endpoint & format sudah disesuaikan dengan dokumentasi resmi **MAGMA Open API v2
 Catatan: login berhasil dibatasi 1x/jam dan percobaan gagal 10x/jam per app_id. Kalau salah isi kredensial,
 backend menahan login ulang selama 1 jam (bisa di-reset dengan menghapus `.token_store.json`, tapi jangan berulang).
 
+### Akses dari HP / demo online (HTTPS lewat Tailscale Funnel)
+Di workstation, port Funnel 443 & 8443 dipakai AI Kakao, jadi SiagaMagma memakai **10000**:
+```powershell
+tailscale funnel --bg --https=10000 http://127.0.0.1:18100
+tailscale funnel status          # cek: jalur Kakao tetap ada + blok :10000
+# matikan HANYA jalur SiagaMagma:  tailscale funnel --https=10000 off
+# JANGAN: tailscale funnel reset / tailscale serve reset (ikut mematikan jalur Kakao)
+```
+URL publik: `https://desktop-ietvm9c.tail54bc8d.ts.net:10000/`
+
+Rate limit backend dihitung per IP asli pengguna: `X-Forwarded-For` hanya dipercaya kalau request datang dari proxy lokal (127.0.0.1).
+
 ## Endpoint backend
 | Method | Path | Isi `data` |
 |---|---|---|
@@ -68,7 +80,7 @@ cd android
 # HP asli di Wi-Fi yang sama dengan laptop:
 ./gradlew assembleDebug -PSIAGA_BASE_URL=http://192.168.x.x:18100/
 # Rilis untuk demo/penjurian (WAJIB HTTPS):
-./gradlew assembleRelease -PSIAGA_BASE_URL=https://domain-backend-kamu/
+./gradlew assembleRelease -PSIAGA_BASE_URL=https://desktop-ietvm9c.tail54bc8d.ts.net:10000/
 ```
 - Build **debug** mengizinkan HTTP (buat tes lokal). Build **release** hanya HTTPS.
 - Kunci rilis: buat `android/keystore.properties` (storeFile, storePassword, keyAlias, keyPassword). Tanpa file itu, rilis ditandatangani kunci debug.

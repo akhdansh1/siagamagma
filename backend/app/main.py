@@ -23,6 +23,25 @@ for _name in ("httpx", "httpx2", "httpcore"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 
 
+TRUSTED_PROXIES = {"127.0.0.1", "::1"}
+
+
+def client_ip(request: Request) -> str:
+    """IP pengguna untuk rate limit.
+
+    Di belakang Tailscale Funnel / reverse proxy lokal, semua request datang dari 127.0.0.1.
+    X-Forwarded-For HANYA dipercaya kalau request datang dari proxy lokal; dari luar, header itu
+    bisa dipalsukan untuk mengakali batas.
+    """
+    peer = request.client.host if request.client else "unknown"
+    if peer in TRUSTED_PROXIES:
+        fwd = request.headers.get("x-forwarded-for", "")
+        first = fwd.split(",")[0].strip()
+        if first:
+            return first
+    return peer
+
+
 def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -50,7 +69,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        ip = request.client.host if request.client else "unknown"
+        ip = client_ip(request)
         now = time.time()
         q = hits[ip]
         while q and now - q[0] > 60:
