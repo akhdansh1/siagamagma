@@ -1,5 +1,8 @@
-"""Tes pakai MAGMA tiruan (mock), jadi tidak menyentuh API asli dan tidak memakan kuota."""
+"""Tes pakai MAGMA tiruan yang membalas contoh respons ASLI dari dokumentasi Postman.
+Tidak menyentuh API asli dan tidak memakan kuota."""
 import json
+import logging
+from pathlib import Path
 
 import httpx
 import pytest
@@ -9,103 +12,234 @@ from app import adapters
 from app.config import Settings
 from app.main import create_app
 
-RAW_VOLCANO = {"data": [
-    {"ga_code": "MER", "ga_nama_gapi": "Merapi", "cu_status": "Level III (Siaga)",
-     "latitude": "-7.54", "longitude": 110.446, "var_data_date": "2026-12-10",
-     "rekomendasi": ["Tidak beraktivitas di radius 3 km."]},
-    {"ga_code": "TPR", "ga_nama_gapi": "Tangkuban Parahu", "cu_status": "Level I (Normal)"},
-]}
+SAMPLES = Path(__file__).resolve().parents[1] / "app" / "sample_data"
+SECRET = "rahasia-super-123"
+APP_ID = "8f9f1d2e-0000-4000-8000-000000000001"
+
+
+def sample(name):
+    return json.loads((SAMPLES / f"{name}.json").read_text(encoding="utf-8"))
 
 
 class FakeMagma:
+    """Meniru vsi.esdm.go.id/data/api sesuai dokumentasi."""
+
     def __init__(self):
         self.logins = 0
-        self.gets = 0
+        self.calls: list[str] = []
         self.fail = False
         self.reject_token = False
+        self.status_fail = False
+        self.rate_limited = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/auth/login"):
+        path = request.url.path.removeprefix("/data/api")
+        if path == "/login/stakeholder":
+            assert request.method == "POST"
+            assert request.url.params["app_id"] == APP_ID
+            assert request.url.params["secret_key"] == SECRET
             self.logins += 1
-            body = json.loads(request.content)
-            assert body == {"app_id": "id-test", "secret_key": "secret-test"}
-            return httpx.Response(200, json={"token": f"tok-{self.logins}"})
-        self.gets += 1
+            return httpx.Response(200, json={"token": f"tok-{self.logins}", "type": "Bearer",
+                                             "days_remaining": 120, "expired_at": "2027-04-09 00:00:00"})
+        self.calls.append(path)
+        if path == "/public/geohazard/my-location":
+            assert "Authorization" not in request.headers  # publik, tanpa token
+            assert -11.5 <= float(request.url.params["lat"]) <= 6.5
+            return httpx.Response(200, json=sample("my_location"))
+        if self.rate_limited:
+            return httpx.Response(429, headers={"Retry-After": "30"}, json={"message": "Rate limit exceeded"})
         if self.fail:
             return httpx.Response(500)
         if self.reject_token:
             return httpx.Response(401)
         assert request.headers["Authorization"].startswith("Bearer tok-")
-        if "gunungapi" in request.url.path:
-            return httpx.Response(200, json=RAW_VOLCANO)
-        if "gempa" in request.url.path:
-            return httpx.Response(200, json=[{"id": "1", "waktu": "x", "magnitudo": "M 4,5", "kedalaman": "10 km"}])
-        return httpx.Response(200, json={"data": []})
+        routes = {
+            "/v2/volcano/list": "volcano_list",
+            "/v2/volcano/list/status": "volcano_status",
+            "/v2/volcano/var/KRA": "volcano_var",
+            "/v2/earthquake-tsunami": "earthquake",
+            "/v2/ground-movement": "ground_movement",
+        }
+        if path == "/v2/volcano/list/status" and self.status_fail:
+            return httpx.Response(500)
+        if path in routes:
+            return httpx.Response(200, json=sample(routes[path]))
+        if path.startswith("/v2/volcano/var/"):
+            return httpx.Response(200, json={"data": [], "links": {}, "meta": {}})
+        return httpx.Response(404)
 
 
 def live(tmp_path, fake, **kw):
-    s = Settings(
-        magma_mode="live",
-        magma_base_url="https://magma.test/api",
-        magma_app_id="id-test",
-        magma_secret_key="secret-test",
-        token_store_path=str(tmp_path / "tok.json"),
-        **kw,
-    )
+    s = Settings(magma_mode="live", magma_app_id=APP_ID, magma_secret_key=SECRET,
+                 token_store_path=str(tmp_path / "tok.json"), **kw)
     return TestClient(create_app(s, transport=httpx.MockTransport(fake)))
 
 
-def mock(tmp_path):
-    return TestClient(create_app(Settings(magma_mode="mock", token_store_path=str(tmp_path / "t.json"))))
+def mock(tmp_path, **kw):
+    return TestClient(create_app(Settings(magma_mode="mock", token_store_path=str(tmp_path / "t.json"), **kw)))
 
 
-# ---------- mode live ----------
+# ---------- autentikasi & token ----------
 
-def test_login_sekali_dan_token_dipakai_ulang(tmp_path):
+def test_login_query_param_sekali_dan_token_dipakai_ulang(tmp_path):
     fake = FakeMagma()
     with live(tmp_path, fake) as c:
-        assert c.get("/api/v1/gempa").status_code == 200
-        c.get("/api/v1/gunungapi")
+        assert c.get("/api/v1/gunungapi").status_code == 200
+        c.get("/api/v1/gempa")
         c.get("/api/v1/gerakan-tanah")
     assert fake.logins == 1
     with live(tmp_path, fake) as c:  # restart server: token dibaca dari file
-        c.get("/api/v1/gunungapi/MER")
+        assert c.get("/api/v1/gunungapi/KRA").status_code == 200
+        assert c.get("/health").json()["token_expired_at"] == "2027-04-09 00:00:00"
     assert fake.logins == 1
 
 
-def test_adapter_status_verbatim_dan_atribusi(tmp_path):
+def test_login_ulang_ditahan_kalau_belum_1_jam(tmp_path):
+    fake = FakeMagma()
+    with live(tmp_path, fake) as c:
+        c.get("/api/v1/gempa")
+        fake.reject_token = True
+        assert c.get("/api/v1/gerakan-tanah").status_code == 503
+    assert fake.logins == 1
+
+
+def test_secret_key_dan_token_tidak_pernah_di_log(tmp_path, caplog):
+    caplog.set_level(logging.DEBUG)
+    with live(tmp_path, FakeMagma()) as c:
+        c.get("/api/v1/gunungapi")
+        h = c.get("/health").json()
+    assert SECRET not in caplog.text and "tok-1" not in caplog.text
+    assert "tok-" not in json.dumps(h)
+
+
+def test_live_tanpa_kredensial_ditolak():
+    with pytest.raises(ValueError):
+        Settings(magma_mode="live", magma_app_id="", magma_secret_key="")
+
+
+# ---------- gunung api ----------
+
+def test_daftar_gunungapi_label_resmi_dan_atribusi(tmp_path):
     with live(tmp_path, FakeMagma()) as c:
         body = c.get("/api/v1/gunungapi").json()
-    v = body["data"][0]
-    assert v["status"] == "Level III (Siaga)" and v["level"] == 3
-    assert v["latitude"] == -7.54 and v["recommendation"] == ["Tidak beraktivitas di radius 3 km."]
+    vs = {v["code"]: v for v in body["data"]}
+    assert len(vs) == 69
+    assert vs["KRA"]["level"] == 3 and vs["KRA"]["status"] == "Level III (Siaga)"
+    assert vs["AGU"]["status"] == "Level I (Normal)" and vs["AGU"]["province"] == "Bali"
+    assert vs["KRA"]["level_since"] and vs["KRA"]["latitude"] == -6.102
     m = body["meta"]
     assert m["source"] == "MAGMA Indonesia, PVMBG" and m["is_sample"] is False
     assert "bukan kanal peringatan resmi PVMBG" in m["disclaimer"]
 
 
-def test_detail_dari_list(tmp_path):
-    with live(tmp_path, FakeMagma()) as c:
-        assert c.get("/api/v1/gunungapi/TPR").json()["data"]["name"] == "Tangkuban Parahu"
-        assert c.get("/api/v1/gunungapi/XXX").status_code == 404
+def test_label_fallback_kalau_endpoint_status_gagal(tmp_path):
+    fake = FakeMagma()
+    fake.status_fail = True
+    with live(tmp_path, fake) as c:
+        vs = {v["code"]: v for v in c.get("/api/v1/gunungapi").json()["data"]}
+    assert vs["KRA"]["status"] == "Level III (Siaga)"
 
+
+def test_detail_dengan_laporan_var(tmp_path):
+    with live(tmp_path, FakeMagma()) as c:
+        d = c.get("/api/v1/gunungapi/kra").json()["data"]
+    assert d["volcano"]["status"] == "Level III (Siaga)"  # status dari daftar terkini, bukan dari laporan
+    r = d["report"]
+    assert r["notice_number"] == "202612042400" and r["date"] == "2026-12-04"
+    assert len(r["recommendation"]) == 5 and r["recommendation"][0].startswith("1. Masyarakat")
+    assert "°C" in r["weather"] and "&deg;" not in r["weather"]
+    assert len(r["seismicity"]) == 4
+    assert r["share_url"].startswith("https://magma.esdm.go.id/")
+
+
+def test_detail_tanpa_laporan_tetap_ada_status(tmp_path):
+    with live(tmp_path, FakeMagma()) as c:
+        d = c.get("/api/v1/gunungapi/AGU").json()["data"]
+    assert d["volcano"]["name"] == "Agung" and d["report"] is None
+
+
+def test_detail_kode_tidak_ada_404(tmp_path):
+    with live(tmp_path, FakeMagma()) as c:
+        assert c.get("/api/v1/gunungapi/ZZZ").status_code == 404
+
+
+# ---------- gempa & gerakan tanah ----------
+
+def test_gempa_html_jadi_teks(tmp_path):
+    with live(tmp_path, FakeMagma()) as c:
+        q = c.get("/api/v1/gempa").json()["data"][0]
+    assert q["magnitude"] == 5.5 and q["depth_km"] == 130 and q["time"] == "2026-11-02 07:53:11 WIB"
+    assert "<p" not in q["description"] and "&ndash;" not in q["description"]
+    assert len(q["recommendation"]) == 6 and q["recommendation"][0].startswith("1. Masyarakat")
+    assert q["tsunami_potential"] is False
+
+
+def test_gerakan_tanah(tmp_path):
+    with live(tmp_path, FakeMagma()) as c:
+        g = c.get("/api/v1/gerakan-tanah").json()["data"]
+    assert len(g) == 3 and g[0]["province"] == "SUMATERA UTARA" and g[0]["time"].endswith("WIB")
+    assert g[1]["vulnerability"] is None
+
+
+# ---------- risiko lokasi ----------
+
+def test_lokasi_saya_publik_dan_dibulatkan(tmp_path):
+    fake = FakeMagma()
+    with live(tmp_path, fake) as c:
+        r = c.get("/api/v1/lokasi-saya", params={"lat": -7.54213, "lon": 110.44619}).json()
+        c.get("/api/v1/lokasi-saya", params={"lat": -7.54208, "lon": 110.44621})  # ~sama, kena cache
+    d = r["data"]
+    assert d["volcano"]["krb_level"] == 3 and d["volcano"]["volcano_name"] == "MERAPI"
+    assert d["ground_movement"]["level"] == "Tinggi" and d["tsunami"] is None
+    assert fake.calls.count("/public/geohazard/my-location") == 1
+    assert fake.logins == 0  # endpoint publik tidak memicu login
+
+
+@pytest.mark.parametrize("lat,lon", [(20, 110), (-7, 160), (None, 110)])
+def test_lokasi_saya_di_luar_indonesia_ditolak(tmp_path, lat, lon):
+    with mock(tmp_path) as c:
+        params = {"lon": lon} if lat is None else {"lat": lat, "lon": lon}
+        assert c.get("/api/v1/lokasi-saya", params=params).status_code == 422
+
+
+# ---------- ketahanan ----------
 
 def test_cache_mencegah_request_berulang(tmp_path):
     fake = FakeMagma()
     with live(tmp_path, fake) as c:
         for _ in range(5):
             c.get("/api/v1/gempa")
-    assert fake.gets == 1
+    assert fake.calls.count("/v2/earthquake-tsunami") == 1
 
 
 def test_upstream_gagal_pakai_data_lama_ditandai_stale(tmp_path):
     fake = FakeMagma()
     with live(tmp_path, fake) as c:
         c.get("/api/v1/gempa")
-        c.app.state.cache._data["gempa:list"].fetched_at -= 10_000
+        c.app.state.cache._data["gempa"].fetched_at -= 10_000
         fake.fail = True
         body = c.get("/api/v1/gempa").json()
     assert body["meta"]["is_stale"] is True and body["meta"]["stale_reason"]
+
+
+def test_429_dipatuhi_tanpa_retry_berulang(tmp_path):
+    fake = FakeMagma()
+    with live(tmp_path, fake) as c:
+        c.get("/api/v1/gempa")  # login + 1 call
+        fake.rate_limited = True
+        assert c.get("/api/v1/gerakan-tanah").status_code == 503
+        before = len(fake.calls)
+        assert c.get("/api/v1/gerakan-tanah").status_code == 503  # masih jeda, tidak menembak API lagi
+    assert len(fake.calls) == before
+
+
+def test_batas_internal_per_menit(tmp_path):
+    fake = FakeMagma()
+    with live(tmp_path, fake, upstream_max_per_minute=3) as c:
+        c.get("/api/v1/gunungapi")   # 2 request (list + status)
+        c.get("/api/v1/gempa")       # 1 request -> total 3
+        assert c.get("/api/v1/gerakan-tanah").status_code == 503
+    assert len(fake.calls) == 3
 
 
 def test_upstream_gagal_tanpa_cache_503(tmp_path):
@@ -115,37 +249,17 @@ def test_upstream_gagal_tanpa_cache_503(tmp_path):
         assert c.get("/api/v1/gempa").status_code == 503
 
 
-def test_login_ulang_ditahan_kalau_belum_1_jam(tmp_path):
-    fake = FakeMagma()
-    with live(tmp_path, fake) as c:
-        c.get("/api/v1/gempa")
-        fake.reject_token = True
-        assert c.get("/api/v1/gunungapi").status_code == 503
-    assert fake.logins == 1
-
-
-def test_health_tidak_bocorkan_token(tmp_path):
-    with live(tmp_path, FakeMagma()) as c:
-        c.get("/api/v1/gempa")
-        h = c.get("/health").json()
-    assert h["has_token"] is True and "tok-" not in json.dumps(h)
-
-
-def test_live_tanpa_kredensial_ditolak():
-    with pytest.raises(ValueError):
-        Settings(magma_mode="live", magma_app_id="", magma_secret_key="")
-
-
 # ---------- mode mock ----------
 
 def test_mock_berlabel_data_contoh(tmp_path):
     with mock(tmp_path) as c:
         body = c.get("/api/v1/gunungapi").json()
+        assert c.get("/api/v1/gunungapi/KRA").json()["data"]["report"] is not None
         assert c.get("/api/v1/gempa").status_code == 200
         assert c.get("/api/v1/gerakan-tanah").status_code == 200
-    assert body["meta"]["is_sample"] is True
-    assert body["meta"]["source"].startswith("DATA CONTOH")
-    assert len(body["data"]) > 5 and all(v["level"] in (1, 2, 3, 4) for v in body["data"])
+        loc = c.get("/api/v1/lokasi-saya", params={"lat": -6.9, "lon": 107.6}).json()
+    assert body["meta"]["is_sample"] is True and body["meta"]["source"].startswith("DATA CONTOH")
+    assert loc["meta"]["is_sample"] is True
 
 
 # ---------- validasi & keamanan ----------
@@ -153,27 +267,27 @@ def test_mock_berlabel_data_contoh(tmp_path):
 def test_validasi_input(tmp_path):
     with mock(tmp_path) as c:
         assert c.get("/api/v1/bukan-resource").status_code == 404
-        assert c.get("/api/v1/gunungapi/<script>").status_code == 422
-        assert c.get("/api/v1/gunungapi/" + "A" * 40).status_code == 422
+        assert c.get("/api/v1/gunungapi/<script>").status_code in (404, 422)
+        assert c.get("/api/v1/gunungapi/" + "A" * 20).status_code == 422
 
 
-def test_rate_limit(tmp_path):
-    s = Settings(magma_mode="mock", rate_limit_per_minute=3, token_store_path=str(tmp_path / "t.json"))
-    with TestClient(create_app(s)) as c:
+def test_rate_limit_per_ip(tmp_path):
+    with mock(tmp_path, rate_limit_per_minute=3) as c:
         codes = [c.get("/health").status_code for _ in range(4)]
     assert codes[-1] == 429
 
 
 # ---------- adapter ----------
 
-@pytest.mark.parametrize("text,lvl", [
-    ("Level I (Normal)", 1), ("Level II (Waspada)", 2), ("Level III (Siaga)", 3),
-    ("Level IV (Awas)", 4), ("level 2", 2), ("Normal", None), (None, None),
-])
-def test_level_dari_teks_resmi(text, lvl):
-    assert adapters.level_from_status(text) == lvl
+def test_adapter_html_ke_paragraf():
+    assert adapters.html_to_paragraphs('<p>a &ndash; b</p>\n<p>&nbsp;</p><p><br />2. c</p>') == ["a – b", "2. c"]
+    assert adapters.split_lines("1. x \r\n2. y") == ["1. x", "2. y"]
+    assert adapters.clean_text("26&deg;C") == "26°C"
 
 
-def test_adapter_gempa_angka_dari_teks():
-    q = adapters.earthquakes([{"id": "1", "magnitudo": "M 4,5", "kedalaman": "10 km"}])[0]
-    assert q.magnitude == 4.5 and q.depth_km == 10
+def test_adapter_volkano_advisory_bukan_krb():
+    raw = {"success": True, "data": {"provinsi": "X", "volcano": None,
+           "volcano_advisory": {"namobj": "SEMERU", "indga": 0, "remark": "Pemodelan Lahar, survei deliniasi akurat masih berlangsung"}}}
+    r = adapters.location_risk(raw)
+    assert r.volcano is None and "survei deliniasi" in r.volcano_advisory.remark
+    assert not hasattr(r.volcano_advisory, "krb_level")

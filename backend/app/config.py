@@ -9,41 +9,39 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    # "mock" = data contoh berlabel (untuk ngoding UI), "live" = API MAGMA asli
+    # "mock" = data contoh berlabel (contoh respons dari dokumentasi), "live" = API MAGMA asli
     magma_mode: Literal["mock", "live"] = "mock"
 
-    # --- Kredensial MAGMA (wajib saat live, dari panitia) ---
-    magma_base_url: str = "https://example.invalid"
-    magma_app_id: str = ""
-    magma_secret_key: str = ""
+    # --- API MAGMA Open API v2 (dokumentasi Postman resmi) ---
+    magma_base_url: str = "https://vsi.esdm.go.id/data/api"
+    magma_login_path: str = "/login/stakeholder"
+    magma_app_id: str = ""        # rahasia, dari panitia
+    magma_secret_key: str = ""    # rahasia, dari panitia
 
-    # --- Detail login (sesuaikan setelah technical briefing) ---
-    magma_login_path: str = "/auth/login"
-    magma_login_id_field: str = "app_id"
-    magma_login_secret_field: str = "secret_key"
-    # Lokasi token di JSON respons login, pakai titik untuk nested. Contoh: "data.token"
-    magma_token_json_path: str = "token"
-
-    # --- Aturan kompetisi ---
-    # Login maksimal 1x per jam per kredensial (Ketentuan Teknis 3.2)
+    # --- Aturan kompetisi & batas API ---
+    # Login berhasil maksimal 1x per jam per app_id (dokumentasi + Ketentuan Teknis 3.2)
     login_min_interval_seconds: int = 3600
+    # API: 60 req/menit & 5.000 req/hari per app_id. Kita jaga di bawahnya.
+    upstream_max_per_minute: int = 50
     # Cache wajib; polling ke upstream tidak boleh < 3 detik (Ketentuan Teknis 3.4)
-    cache_ttl_seconds: int = 300
+    cache_ttl_seconds: int = 300          # daftar gunung api, gempa, gerakan tanah
+    detail_cache_ttl_seconds: int = 1800  # laporan aktivitas per gunung api
+    location_cache_ttl_seconds: int = 86400  # zona rawan bencana (peta, jarang berubah)
     # Data cache yang lebih tua dari ini ditandai kedaluwarsa (Ketentuan Teknis 8.4)
     stale_after_seconds: int = 900
 
     token_store_path: str = ".token_store.json"
-    http_timeout_seconds: float = 15.0
+    http_timeout_seconds: float = 20.0
 
     # --- Keamanan API milik kita ---
     cors_origins: list[str] = []
     rate_limit_per_minute: int = 60
 
-    @field_validator("cache_ttl_seconds")
+    @field_validator("cache_ttl_seconds", "detail_cache_ttl_seconds")
     @classmethod
     def _ttl_min(cls, v: int) -> int:
         if v < 30:
-            raise ValueError("cache_ttl_seconds minimal 30 detik supaya tidak membebani API MAGMA")
+            raise ValueError("TTL cache minimal 30 detik supaya tidak membebani API MAGMA")
         return v
 
     @field_validator("magma_base_url")

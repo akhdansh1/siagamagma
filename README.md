@@ -24,27 +24,33 @@ App Android ──HTTPS──> Backend (FastAPI) ──Bearer token──> API M
 cd backend
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env                                     # MAGMA_MODE=mock dulu
-pytest -q                                                # 20 tes, pakai MAGMA tiruan
-uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+cp .env.example .env                                     # MAGMA_MODE=mock: contoh respons dari dokumentasi
+pytest -q                                                # 25 tes, MAGMA tiruan dgn contoh respons resmi
+uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log
 ```
+`--no-access-log` supaya koordinat pengguna di `/lokasi-saya` tidak tercatat di log.
 Swagger: `http://localhost:8000/docs`
 
-### Pindah ke data asli (setelah briefing)
-1. `.env`: `MAGMA_MODE=live`, isi base URL, App ID, Secret Key, path & format login
-2. `app/endpoints.py`: isi path endpoint resmi
-3. `app/adapters.py`: kalau nama field beda, tambah nama kuncinya di `CANDIDATES`
-4. Tes login **sekali** (`curl localhost:8000/api/v1/gunungapi`), cek `/health`
-5. Bandingkan status di app dengan magma.esdm.go.id
+### Pindah ke data asli
+Endpoint & format sudah disesuaikan dengan dokumentasi resmi **MAGMA Open API v2**
+(https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW). Tinggal:
+1. `.env`: `MAGMA_MODE=live`, isi `MAGMA_APP_ID` dan `MAGMA_SECRET_KEY` dari panitia
+2. Jalankan backend, lalu panggil **sekali** `curl localhost:8000/api/v1/gunungapi` (memicu login pertama, token disimpan)
+3. Cek `curl localhost:8000/health` → `has_token: true`, `token_expired_at` terisi
+4. Bandingkan beberapa status di app dengan magma.esdm.go.id
+
+Catatan: login berhasil dibatasi 1x/jam dan percobaan gagal 10x/jam per app_id. Kalau salah isi kredensial,
+backend menahan login ulang selama 1 jam (bisa di-reset dengan menghapus `.token_store.json`, tapi jangan berulang).
 
 ## Endpoint backend
 | Method | Path | Isi `data` |
 |---|---|---|
 | GET | `/health` | status server (token tidak pernah dikirim) |
 | GET | `/api/v1/gunungapi` | list `Volcano` |
-| GET | `/api/v1/gunungapi/{code}` | satu `Volcano` |
+| GET | `/api/v1/gunungapi/{code}` | `VolcanoDetail`: status terkini + laporan aktivitas (VAR) terbaru |
 | GET | `/api/v1/gempa` | list `Earthquake` |
 | GET | `/api/v1/gerakan-tanah` | list `Landslide` |
+| GET | `/api/v1/lokasi-saya?lat=&lon=` | `LocationRisk`: zona rawan bencana (KRB gunung api, gerakan tanah, gempa, tsunami) di titik itu |
 
 Setiap respons: `{ "data": ..., "meta": { source, disclaimer, fetched_at, is_stale, stale_reason, is_sample } }`.
 
@@ -71,9 +77,9 @@ Tes:
 ```
 
 ## Fitur app
-- **Beranda**: lokasi pengguna, gunung api terdekat, jumlah gunung api per level, daftar terdekat
+- **Beranda**: lokasi pengguna, gunung api terdekat, **zona rawan bencana di lokasi pengguna** (KRB gunung api, kerentanan gerakan tanah, kawasan rawan gempa & tsunami), jumlah gunung api per level
 - **Peta**: OpenStreetMap (osmdroid), marker berwarna per level, posisi pengguna
-- **Gunung Api**: cari + filter level, detail dengan status resmi, rekomendasi resmi, jarak, tautan ke MAGMA
-- **Kejadian**: gempa bumi & gerakan tanah terkini
+- **Gunung Api**: cari + filter level; detail berisi status resmi, tanggal berlaku, laporan aktivitas terbaru (rekomendasi, visual, klimatologi, kegempaan), tautan ke laporan & foto di MAGMA
+- **Kejadian**: kajian gempa bumi (magnitudo, kedalaman, potensi tsunami, analisis & rekomendasi) dan tanggapan gerakan tanah
 - **Pengaturan**: notifikasi perubahan status (WorkManager, tanpa FCM), radius, notifikasi uji
 - Setiap layar: sumber, waktu pembaruan, disclaimer; banner untuk data contoh / data kedaluwarsa

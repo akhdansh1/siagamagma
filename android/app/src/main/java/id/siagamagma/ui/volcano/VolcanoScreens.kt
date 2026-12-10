@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.siagamagma.data.Volcano
+import id.siagamagma.data.VolcanoReport
 import id.siagamagma.ui.SiagaViewModel
 import id.siagamagma.ui.components.DataNotice
 import id.siagamagma.ui.components.ErrorState
@@ -144,13 +145,19 @@ fun VolcanoListScreen(vm: SiagaViewModel, onOpen: (String) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VolcanoDetailScreen(vm: SiagaViewModel, code: String, onBack: () -> Unit) {
-    val state by vm.volcanoes.collectAsStateWithLifecycle()
+    val details by vm.detail.collectAsStateWithLifecycle()
     val location by vm.location.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val env = state.value
-    val v = env?.data?.firstOrNull { it.code == code }
+    val state = details[code]
+    val env = state?.value
+    val v = env?.data?.volcano ?: vm.findVolcano(code)
+    val report = env?.data?.report
 
-    LaunchedEffect(Unit) { if (env == null && !state.loading) vm.refreshVolcanoes() }
+    LaunchedEffect(code) { vm.loadDetail(code) }
+
+    fun open(url: String?) {
+        if (url != null) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
 
     Scaffold(
         topBar = {
@@ -167,17 +174,17 @@ fun VolcanoDetailScreen(vm: SiagaViewModel, code: String, onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
         when {
-            v == null && state.loading -> LoadingState(Modifier.padding(pad))
+            v == null && (state == null || state.loading) -> LoadingState(Modifier.padding(pad))
             v == null -> ErrorState(
-                state.error ?: "Gunung api tidak ditemukan.",
-                onRetry = { vm.refreshVolcanoes() },
+                state?.error ?: "Gunung api tidak ditemukan.",
+                onRetry = { vm.loadDetail(code) },
                 modifier = Modifier.padding(pad),
             )
             else -> Column(
                 Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                DataNotice(env.meta)
+                DataNotice(env?.meta)
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -186,14 +193,15 @@ fun VolcanoDetailScreen(vm: SiagaViewModel, code: String, onBack: () -> Unit) {
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("STATUS RESMI", style = MaterialTheme.typography.labelMedium)
+                    Text("TINGKAT AKTIVITAS RESMI", style = MaterialTheme.typography.labelMedium)
                     LevelBadge(v.status, v.level, large = true)
-                    v.updatedAt?.let { Text("Diperbarui: $it", style = MaterialTheme.typography.bodySmall) }
+                    v.levelSince?.let { Text("Berlaku sejak: $it", style = MaterialTheme.typography.bodySmall) }
                 }
 
                 OutlinedCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        InfoLine("Provinsi", v.province ?: "-")
+                        InfoLine("Wilayah", listOfNotNull(v.regency, v.province).joinToString(", ").ifBlank { "-" })
+                        InfoLine("Ketinggian", v.elevationM?.let { "${it.toInt()} mdpl" } ?: "-")
                         InfoLine(
                             "Koordinat",
                             if (v.latitude != null && v.longitude != null)
@@ -203,32 +211,55 @@ fun VolcanoDetailScreen(vm: SiagaViewModel, code: String, onBack: () -> Unit) {
                     }
                 }
 
-                SectionLabel("Rekomendasi resmi")
-                if (v.recommendation.isEmpty()) {
-                    Text(
-                        "Tidak ada rekomendasi pada data ini. Periksa laporan lengkap di MAGMA Indonesia.",
+                SectionLabel("Laporan aktivitas terbaru")
+                when {
+                    state?.loading == true && report == null -> LoadingState()
+                    report == null -> Text(
+                        state?.error ?: "Laporan harian tidak tersedia untuk gunung api ini saat ini. " +
+                            "Periksa MAGMA Indonesia untuk laporan lengkap.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                } else {
-                    v.recommendation.forEachIndexed { i, r ->
-                        Row {
-                            Text("${i + 1}.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(24.dp))
-                            Text(r, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    else -> ReportSection(report, onOpen = ::open)
                 }
 
-                OutlinedButton(
-                    onClick = {
-                        val url = v.sourceUrl ?: env.meta.sourceUrl
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Buka laporan di MAGMA Indonesia") }
-
-                SourceFooter(env.meta, sourceUpdatedAt = v.updatedAt)
+                SourceFooter(env?.meta, sourceUpdatedAt = report?.date?.let { "laporan $it" })
             }
         }
+    }
+}
+
+@Composable
+private fun ReportSection(r: VolcanoReport, onOpen: (String?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            listOfNotNull(r.date?.let { "Tanggal $it" }, r.noticeNumber?.let { "No. $it" }, r.author?.let { "oleh $it" })
+                .joinToString(" · "),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (r.recommendation.isNotEmpty()) {
+            OutlinedCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Rekomendasi resmi", style = MaterialTheme.typography.titleMedium)
+                    r.recommendation.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+        r.visual?.let { ReportBlock("Pengamatan visual", listOfNotNull(it, r.visualOther?.takeIf { o -> !o.equals("nihil", true) })) }
+        r.weather?.let { ReportBlock("Klimatologi", listOf(it)) }
+        if (r.seismicity.isNotEmpty()) ReportBlock("Kegempaan", r.seismicity)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (r.photoUrl != null) OutlinedButton(onClick = { onOpen(r.photoUrl) }) { Text("Lihat foto") }
+            OutlinedButton(onClick = { onOpen(r.shareUrl ?: "https://magma.esdm.go.id") }) { Text("Laporan di MAGMA") }
+        }
+    }
+}
+
+@Composable
+private fun ReportBlock(title: String, lines: List<String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -236,6 +267,7 @@ fun VolcanoDetailScreen(vm: SiagaViewModel, code: String, onBack: () -> Unit) {
 private fun InfoLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(12.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }

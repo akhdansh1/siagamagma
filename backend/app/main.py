@@ -17,6 +17,10 @@ from .routers import disaster
 from .sources import LiveSource, MockSource
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# PENTING: httpx mencatat URL lengkap tiap request di level INFO, termasuk query secret_key saat login.
+# Dinaikkan ke WARNING supaya Secret Key tidak pernah tertulis di log.
+for _name in ("httpx", "httpx2", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 
 def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
@@ -25,14 +29,16 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.settings = settings
-        app.state.cache = TTLCache(settings.cache_ttl_seconds)
+        app.state.cache = TTLCache(settings.cache_ttl_seconds, max_entries=50)
+        app.state.detail_cache = TTLCache(settings.detail_cache_ttl_seconds, max_entries=200)
+        app.state.location_cache = TTLCache(settings.location_cache_ttl_seconds, max_entries=5000)
         app.state.magma = MagmaClient(settings, transport=transport)
         app.state.source = LiveSource(app.state.magma) if settings.magma_mode == "live" else MockSource()
         logging.getLogger("app").info("mode data: %s", settings.magma_mode)
         yield
         await app.state.magma.aclose()
 
-    app = FastAPI(title="SiagaMagma API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="SiagaMagma API", version="0.2.0", lifespan=lifespan)
 
     if settings.cors_origins:
         app.add_middleware(
@@ -65,6 +71,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
             "status": "ok",
             "mode": request.app.state.settings.magma_mode,
             "has_token": m.has_token,  # hanya boolean, token TIDAK pernah dikirim
+            "token_expired_at": m.store.expired_at,
             "login_allowed_in_seconds": m.seconds_until_login_allowed(),
             "cache": request.app.state.cache.stats(),
         }
@@ -72,4 +79,5 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     app.include_router(disaster.router)
     return app
 
-# Jalankan dengan: uvicorn app.main:create_app --factory
+# Jalankan dengan: uvicorn app.main:create_app --factory --no-access-log
+# (--no-access-log: supaya koordinat pengguna di /lokasi-saya tidak tercatat di log akses)

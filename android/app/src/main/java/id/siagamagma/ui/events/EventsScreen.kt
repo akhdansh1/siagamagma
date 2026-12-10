@@ -1,5 +1,12 @@
 package id.siagamagma.ui.events
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import id.siagamagma.ui.theme.Level4
+import id.siagamagma.ui.theme.Stone
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -100,32 +107,59 @@ private fun distanceText(user: LatLon?, lat: Double?, lon: Double?): String? =
     if (user != null && lat != null && lon != null) formatKm(distanceKm(user, LatLon(lat, lon))) + " dari Anda" else null
 
 @Composable
+private fun OpenSourceButton(url: String?) {
+    val context = LocalContext.current
+    if (url == null) return
+    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
+        Text("Baca lengkap di MAGMA")
+    }
+}
+
+@Composable
 private fun QuakeCard(q: Earthquake, user: LatLon?) {
+    var expanded by rememberSaveable(q.id) { mutableStateOf(false) }
     OutlinedCard {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Lava.copy(alpha = 0.12f))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(q.magnitude?.let { String.format(Locale.US, "%.1f", it) } ?: "-",
-                    style = MaterialTheme.typography.headlineSmall, color = Lava)
-                Text("M", style = MaterialTheme.typography.labelSmall)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(q.location ?: "Lokasi tidak tersedia", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    listOfNotNull(q.time, q.depthKm?.let { "kedalaman ${it.toInt()} km" }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                distanceText(user, q.latitude, q.longitude)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Lava.copy(alpha = 0.12f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(q.magnitude?.let { String.format(Locale.US, "%.1f", it) } ?: "-",
+                        style = MaterialTheme.typography.headlineSmall, color = Lava)
+                    Text("M", style = MaterialTheme.typography.labelSmall)
                 }
+                Spacer(Modifier.width(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(q.nearestCity ?: q.location ?: "Lokasi tidak tersedia", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        listOfNotNull(q.time, q.depthKm?.let { "kedalaman ${it.toInt()} km" }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    distanceText(user, q.latitude, q.longitude)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (q.tsunamiPotential) Tag("Berpotensi tsunami", Level4)
+                        q.intensity?.let { Tag("Intensitas $it", Stone) }
+                    }
+                }
+            }
+            q.title?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (expanded) {
                 q.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (q.recommendation.isNotEmpty()) {
+                    Text("Rekomendasi resmi", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+                    q.recommendation.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+            Row {
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Tutup" else "Analisis & rekomendasi") }
+                OpenSourceButton(q.shareUrl)
             }
         }
     }
@@ -134,21 +168,43 @@ private fun QuakeCard(q: Earthquake, user: LatLon?) {
 @Composable
 private fun LandslideCard(l: Landslide, user: LatLon?) {
     OutlinedCard {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(l.location ?: "Lokasi tidak tersedia", style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(l.title ?: "Tanggapan gerakan tanah", style = MaterialTheme.typography.titleMedium)
             Text(
-                listOfNotNull(l.province, l.time).joinToString(" · "),
+                listOfNotNull(l.village, l.district, l.regency, l.province).joinToString(", "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            distanceText(user, l.latitude, l.longitude)?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-            }
+            Text(
+                listOfNotNull(l.time, distanceText(user, l.latitude, l.longitude)).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+            )
             l.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            if (l.recommendation.isNotEmpty()) {
-                Text("Rekomendasi resmi:", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
-                l.recommendation.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            l.vulnerability?.let {
+                Text("Kondisi daerah", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium)
             }
+            Text("Rekomendasi", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+            Text(
+                l.recommendation ?: "Masih dievaluasi tim lapangan PVMBG.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OpenSourceButton(l.shareUrl)
         }
     }
+}
+
+@Composable
+private fun Tag(text: String, color: androidx.compose.ui.graphics.Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }

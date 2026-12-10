@@ -7,8 +7,10 @@ import id.siagamagma.SiagaApp
 import id.siagamagma.data.Earthquake
 import id.siagamagma.data.Envelope
 import id.siagamagma.data.Landslide
+import id.siagamagma.data.LocationRisk
 import id.siagamagma.data.UserSettings
 import id.siagamagma.data.Volcano
+import id.siagamagma.data.VolcanoDetail
 import id.siagamagma.location.LocationHelper
 import id.siagamagma.util.LatLon
 import id.siagamagma.work.Notifier
@@ -36,6 +38,12 @@ class SiagaViewModel(app: Application) : AndroidViewModel(app) {
     private val _landslides = MutableStateFlow(Loadable<Envelope<List<Landslide>>>())
     val landslides: StateFlow<Loadable<Envelope<List<Landslide>>>> = _landslides.asStateFlow()
 
+    private val _detail = MutableStateFlow<Map<String, Loadable<Envelope<VolcanoDetail>>>>(emptyMap())
+    val detail: StateFlow<Map<String, Loadable<Envelope<VolcanoDetail>>>> = _detail.asStateFlow()
+
+    private val _risk = MutableStateFlow(Loadable<Envelope<LocationRisk>>())
+    val risk: StateFlow<Loadable<Envelope<LocationRisk>>> = _risk.asStateFlow()
+
     private val _location = MutableStateFlow<LatLon?>(null)
     val location: StateFlow<LatLon?> = _location.asStateFlow()
 
@@ -51,7 +59,10 @@ class SiagaViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val s = store.current()
-            if (s.lastLat != null && s.lastLon != null) _location.value = LatLon(s.lastLat, s.lastLon)
+            if (s.lastLat != null && s.lastLon != null) {
+                _location.value = LatLon(s.lastLat, s.lastLon)
+                refreshRisk()
+            }
         }
         refreshVolcanoes()
     }
@@ -85,6 +96,7 @@ class SiagaViewModel(app: Application) : AndroidViewModel(app) {
         if (loc != null) {
             _location.value = LatLon(loc.latitude, loc.longitude)
             store.setLocation(loc.latitude, loc.longitude)
+            refreshRisk()
         } else {
             _locationError.value = "Lokasi belum didapat. Pastikan GPS/lokasi HP aktif lalu coba lagi."
         }
@@ -92,6 +104,21 @@ class SiagaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun findVolcano(code: String): Volcano? = _volcanoes.value.value?.data?.firstOrNull { it.code == code }
+
+    fun loadDetail(code: String) = viewModelScope.launch {
+        _detail.update { it + (code to (it[code] ?: Loadable()).copy(loading = true, error = null)) }
+        repo.volcano(code)
+            .onSuccess { env -> _detail.update { it + (code to Loadable(value = env)) } }
+            .onFailure { e -> _detail.update { it + (code to (it[code] ?: Loadable()).copy(loading = false, error = e.message)) } }
+    }
+
+    fun refreshRisk() = viewModelScope.launch {
+        val loc = _location.value ?: return@launch
+        _risk.update { it.copy(loading = true, error = null) }
+        repo.locationRisk(loc.lat, loc.lon)
+            .onSuccess { _risk.value = Loadable(value = it) }
+            .onFailure { e -> _risk.update { it.copy(loading = false, error = e.message) } }
+    }
 
     fun setNotifications(enabled: Boolean) = viewModelScope.launch { store.setNotifications(enabled) }
 

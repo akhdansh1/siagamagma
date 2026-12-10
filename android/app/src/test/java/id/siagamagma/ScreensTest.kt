@@ -1,6 +1,10 @@
 package id.siagamagma
 
+import android.Manifest
 import android.graphics.Bitmap
+import android.location.Location
+import android.location.LocationManager
+import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,30 +53,44 @@ class ScreensTest {
     @Test fun allScreens() {
         assumeTrue(System.getProperty("smoke") == "true")
         rule.mainClock.autoAdvance = false
+
+        // Lokasi tiruan: Yogyakarta, lewat Android Platform API (LocationManager)
+        val app = rule.activity.application
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val lm = app.getSystemService(LocationManager::class.java)
+        shadowOf(lm).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        shadowOf(lm).setLastKnownLocation(LocationManager.GPS_PROVIDER, Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = -7.7956; longitude = 110.3695; time = System.currentTimeMillis()
+        })
+
         waitText("Merapi")
         shot("1_beranda")
 
-        rule.onNodeWithText("Gunung Api").performClick()
-        waitText("Lewotobi")
-        shot("2_daftar")
+        rule.onNodeWithText("Gunakan lokasi saya").performClick()
+        waitText("Zona rawan bencana di lokasi Anda")
+        waitText("KRB 3")
+        shot("2_beranda_lokasi")
 
-        rule.onAllNodesWithText("Lewotobi", substring = true).fetchSemanticsNodes()
-        rule.onNodeWithText("Lewotobi Laki-laki").performClick()
-        waitText("STATUS RESMI")
-        shot("3_detail")
+        rule.onNodeWithText("Gunung Api").performClick()
+        waitText("Anak Krakatau")
+        shot("3_daftar")
+
+        rule.onNodeWithText("Anak Krakatau").performClick()
+        waitText("Rekomendasi resmi")
+        shot("4_detail")
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         waitText("Kejadian")
 
         rule.onNodeWithText("Kejadian").performClick()
-        waitText("Lombok")
-        shot("4_kejadian")
+        waitText("TANIMBAR")
+        shot("5_gempa")
 
-        rule.onNodeWithText("Pengaturan").performClick()
-        waitText("Beri tahu saat status berubah")
-        shot("5_pengaturan")
+        rule.onNodeWithText("Gerakan tanah").performClick()
+        waitText("MANDAILING")
+        shot("6_gerakan_tanah")
 
         rule.onNodeWithText("Peta").performClick()
         repeat(10) { Thread.sleep(150); ShadowLooper.idleMainLooper(); rule.mainClock.advanceTimeBy(200) }
-        shot("6_peta")
+        shot("7_peta")
     }
 }

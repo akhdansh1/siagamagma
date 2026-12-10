@@ -4,7 +4,7 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel
 
-from .models import Earthquake, Landslide, Volcano
+from .models import Earthquake, Landslide, LocationRisk, Volcano, VolcanoDetail
 
 SOURCE_NAME = "MAGMA Indonesia, PVMBG"
 SOURCE_URL = "https://magma.esdm.go.id"
@@ -12,7 +12,7 @@ DISCLAIMER = (
     "Aplikasi ini bukan kanal peringatan resmi PVMBG. "
     "Untuk informasi resmi, rujuk MAGMA Indonesia (magma.esdm.go.id)."
 )
-SAMPLE_SOURCE = "DATA CONTOH — bukan data MAGMA Indonesia, PVMBG"
+SAMPLE_SOURCE = "DATA CONTOH dari dokumentasi API — bukan data terkini MAGMA Indonesia, PVMBG"
 
 T = TypeVar("T")
 
@@ -25,7 +25,7 @@ class Meta(BaseModel):
     is_stale: bool                # True = jangan tampilkan sebagai data terkini
     stale_reason: str | None = None
     from_cache: bool
-    is_sample: bool = False       # True = data contoh, bukan data resmi
+    is_sample: bool = False       # True = data contoh, bukan data resmi terkini
 
 
 class Envelope(BaseModel, Generic[T]):
@@ -34,6 +34,7 @@ class Envelope(BaseModel, Generic[T]):
 
 
 VolcanoList = Envelope[list[Volcano]]
-VolcanoOne = Envelope[Volcano]
+VolcanoOne = Envelope[VolcanoDetail]
 EarthquakeList = Envelope[list[Earthquake]]
 LandslideList = Envelope[list[Landslide]]
+LocationRiskOne = Envelope[LocationRisk]

@@ -58,6 +58,7 @@ fun HomeScreen(vm: SiagaViewModel, onOpenVolcano: (String) -> Unit) {
     val location by vm.location.collectAsStateWithLifecycle()
     val locating by vm.locating.collectAsStateWithLifecycle()
     val locError by vm.locationError.collectAsStateWithLifecycle()
+    val risk by vm.risk.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
@@ -98,6 +99,9 @@ fun HomeScreen(vm: SiagaViewModel, onOpenVolcano: (String) -> Unit) {
                 onOpen = onOpenVolcano,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+        }
+        if (location != null) {
+            item { RiskCard(risk, onRetry = { vm.refreshRisk() }, modifier = Modifier.padding(horizontal = 16.dp)) }
         }
         when {
             state.loading && env == null -> item { LoadingState() }

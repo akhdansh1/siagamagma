@@ -14,8 +14,9 @@ class Entry:
 
 
 class TTLCache:
-    def __init__(self, ttl: int):
+    def __init__(self, ttl: int, max_entries: int = 1000):
         self.ttl = ttl
+        self.max_entries = max_entries
         self._data: dict[str, Entry] = {}
         self._locks: dict[str, asyncio.Lock] = {}
 
@@ -38,7 +39,16 @@ class TTLCache:
             value = await fetch()
             e = Entry(value=value, fetched_at=time.time())
             self._data[key] = e
+            self._evict()
             return e, False
+
+    def _evict(self) -> None:
+        if len(self._data) <= self.max_entries:
+            return
+        oldest = sorted(self._data, key=lambda k: self._data[k].fetched_at)
+        for k in oldest[: len(self._data) - self.max_entries]:
+            self._data.pop(k, None)
+            self._locks.pop(k, None)
 
     def stats(self) -> dict[str, int]:
         return {"keys": len(self._data)}
