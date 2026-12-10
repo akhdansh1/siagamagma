@@ -43,6 +43,7 @@ class VolcanoDetail(BaseModel):
 
 class Earthquake(BaseModel):
     id: str
+    coordinates_in_indonesia: bool = True  # False = koordinat sumber di luar wilayah Indonesia (kemungkinan salah input)
     title: str | None = None
     time: str | None = None             # waktu lokal + zona, mis. "2026-11-02 07:53:11 WIB"
     magnitude: float | None = None
@@ -61,6 +62,7 @@ class Earthquake(BaseModel):
 
 class Landslide(BaseModel):
     id: str
+    coordinates_in_indonesia: bool = True  # False = koordinat sumber di luar wilayah Indonesia (kemungkinan salah input)
     title: str | None = None
     time: str | None = None
     updated_at: str | None = None

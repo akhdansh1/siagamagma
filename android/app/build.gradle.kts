@@ -23,7 +23,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        val baseUrl = (project.findProperty("SIAGA_BASE_URL") as String?) ?: "http://10.0.2.2:8000/"
+        val baseUrl = (project.findProperty("SIAGA_BASE_URL") as String?) ?: "http://10.0.2.2:18100/"
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
     }
 

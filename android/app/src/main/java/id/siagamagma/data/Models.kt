@@ -59,6 +59,8 @@ data class VolcanoDetail(val volcano: Volcano, val report: VolcanoReport? = null
 @Serializable
 data class Earthquake(
     val id: String,
+    /** false = koordinat dari sumber berada di luar Indonesia (kemungkinan salah input); jangan dipetakan. */
+    @SerialName("coordinates_in_indonesia") val coordinatesInIndonesia: Boolean = true,
     val title: String? = null,
     val time: String? = null,
     val magnitude: Double? = null,
@@ -78,6 +80,8 @@ data class Earthquake(
 @Serializable
 data class Landslide(
     val id: String,
+    /** false = koordinat dari sumber berada di luar Indonesia (kemungkinan salah input); jangan dipetakan. */
+    @SerialName("coordinates_in_indonesia") val coordinatesInIndonesia: Boolean = true,
     val title: String? = null,
     val time: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,

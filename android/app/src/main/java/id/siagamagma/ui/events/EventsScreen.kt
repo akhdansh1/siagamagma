@@ -103,8 +103,11 @@ private fun <T> EventList(
     }
 }
 
-private fun distanceText(user: LatLon?, lat: Double?, lon: Double?): String? =
-    if (user != null && lat != null && lon != null) formatKm(distanceKm(user, LatLon(lat, lon))) + " dari Anda" else null
+private fun distanceText(user: LatLon?, lat: Double?, lon: Double?, valid: Boolean = true): String? = when {
+    !valid -> "Koordinat pada sumber tidak valid, jarak tidak dihitung"
+    user != null && lat != null && lon != null -> formatKm(distanceKm(user, LatLon(lat, lon))) + " dari Anda"
+    else -> null
+}
 
 @Composable
 private fun OpenSourceButton(url: String?) {
@@ -140,7 +143,7 @@ private fun QuakeCard(q: Earthquake, user: LatLon?) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    distanceText(user, q.latitude, q.longitude)?.let {
+                    distanceText(user, q.latitude, q.longitude, q.coordinatesInIndonesia)?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -176,7 +179,7 @@ private fun LandslideCard(l: Landslide, user: LatLon?) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                listOfNotNull(l.time, distanceText(user, l.latitude, l.longitude)).joinToString(" · "),
+                listOfNotNull(l.time, distanceText(user, l.latitude, l.longitude, l.coordinatesInIndonesia)).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
             )

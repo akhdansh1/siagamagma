@@ -80,6 +80,25 @@ def _float(v: Any) -> float | None:
         return None
 
 
+def _blank_none(v: Any) -> Any:
+    """String kosong dari sumber diperlakukan sebagai 'tidak ada'."""
+    return None if isinstance(v, str) and not v.strip() else v
+
+
+def in_indonesia(lat: float | None, lon: float | None) -> bool:
+    """Rentang wilayah Indonesia sesuai dokumentasi Geohazard Location Awareness."""
+    return lat is not None and lon is not None and -11.5 <= lat <= 6.5 and 94.5 <= lon <= 141.5
+
+
+def author_name(v: Any) -> str | None:
+    """'Yulianto#Yulianto' -> 'Yulianto'. Hanya merapikan duplikat pemisah '#', tidak mengubah nama."""
+    v = _blank_none(v)
+    if v is None:
+        return None
+    parts = list(dict.fromkeys(p.strip() for p in str(v).split("#") if p.strip()))
+    return ", ".join(parts) or None
+
+
 def _int(v: Any) -> int | None:
     try:
         return None if v is None else int(v)
@@ -148,7 +167,7 @@ def volcano_report(var_raw: Any) -> VolcanoReport | None:
     return VolcanoReport(
         notice_number=lap.get("noticenumber"),
         date=lap.get("tanggal"),
-        author=lap.get("dibuat_oleh"),
+        author=author_name(lap.get("dibuat_oleh")),
         visual=clean_text(visual.get("deskripsi")),
         visual_other=clean_text(visual.get("lainnya")),
         photo_url=visual.get("foto") or share.get("photo"),
@@ -171,17 +190,19 @@ def earthquakes(raw: Any) -> list[Earthquake]:
     for it in _data(raw):
         when = it.get("local_datetime") or it.get("date")
         tz = it.get("time_zone") or it.get("zone")
+        lat, lon = _float(it.get("latitude")), _float(it.get("longitude"))
         out.append(Earthquake(
             id=str(it.get("id")),
+            coordinates_in_indonesia=in_indonesia(lat, lon),
             title=clean_text(it.get("judul")),
             time=f"{when} {tz}".strip() if when else None,
             magnitude=_float(it.get("magnitude")),
             depth_km=_float(it.get("kedalaman")),
-            latitude=_float(it.get("latitude")),
-            longitude=_float(it.get("longitude")),
+            latitude=lat,
+            longitude=lon,
             location=it.get("lokasi"),
             nearest_city=it.get("kota_terdekat"),
-            intensity=it.get("intensitas"),
+            intensity=_blank_none(it.get("intensitas")),
             tsunami_potential=bool(it.get("berpotensi_tsunami")),
             description="\n\n".join(html_to_paragraphs(it.get("deskripsi"))) or None,
             recommendation=html_to_paragraphs(it.get("rekomendasi")),
@@ -197,13 +218,15 @@ def landslides(raw: Any) -> list[Landslide]:
     out = []
     for it in _data(raw):
         when, tz = it.get("local_datetime"), it.get("time_zone")
+        lat, lon = _float(it.get("latitude")), _float(it.get("longitude"))
         out.append(Landslide(
             id=str(it.get("id")),
+            coordinates_in_indonesia=in_indonesia(lat, lon),
             title=clean_text(it.get("judul")),
             time=f"{when} {tz}".strip() if when else None,
             updated_at=it.get("updated_at"),
-            latitude=_float(it.get("latitude")),
-            longitude=_float(it.get("longitude")),
+            latitude=lat,
+            longitude=lon,
             village=it.get("kelurahan"),
             district=it.get("kecamatan"),
             regency=it.get("kabupaten_kota"),
@@ -211,7 +234,7 @@ def landslides(raw: Any) -> list[Landslide]:
             description=clean_text(it.get("deskripsi")),
             vulnerability=clean_text(it.get("kerentanan")),
             recommendation=clean_text(it.get("rekomendasi")),
-            reporter=it.get("pelapor"),
+            reporter=author_name(it.get("pelapor")),
             thumbnail_url=it.get("thumbnail"),
             share_url=(it.get("share") or {}).get("url"),
         ))
