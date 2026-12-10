@@ -312,3 +312,33 @@ def test_nama_penulis_ganda_dirapikan():
     assert adapters.author_name("Yulianto#Yulianto") == "Yulianto"
     assert adapters.author_name("A#B") == "A, B"
     assert adapters.author_name("") is None
+
+
+# ---------- rate limit di belakang proxy ----------
+
+def test_rate_limit_per_pengguna_di_belakang_proxy_lokal(tmp_path):
+    from app.main import client_ip
+    from starlette.requests import Request
+
+    def req(peer, xff=None):
+        headers = [(b"x-forwarded-for", xff.encode())] if xff else []
+        return Request({"type": "http", "client": (peer, 1234), "headers": headers})
+
+    assert client_ip(req("127.0.0.1", "36.1.2.3, 10.0.0.1")) == "36.1.2.3"   # dari proxy lokal: dipercaya
+    assert client_ip(req("127.0.0.1")) == "127.0.0.1"
+    assert client_ip(req("36.9.9.9", "1.1.1.1")) == "36.9.9.9"               # dari luar: header diabaikan
+
+
+def test_rate_limit_tidak_bisa_diakali_header_palsu(tmp_path):
+    s = Settings(magma_mode="mock", rate_limit_per_minute=2, token_store_path=str(tmp_path / "t.json"))
+    with TestClient(create_app(s), client=("36.9.9.9", 50000)) as c:
+        codes = [c.get("/health", headers={"X-Forwarded-For": f"1.1.1.{i}"}).status_code for i in range(3)]
+    assert codes[-1] == 429
+
+
+def test_rate_limit_dipisah_per_ip_asli(tmp_path):
+    s = Settings(magma_mode="mock", rate_limit_per_minute=2, token_store_path=str(tmp_path / "t.json"))
+    with TestClient(create_app(s), client=("127.0.0.1", 50000)) as c:
+        a = [c.get("/health", headers={"X-Forwarded-For": "36.1.1.1"}).status_code for _ in range(2)]
+        b = c.get("/health", headers={"X-Forwarded-For": "36.2.2.2"}).status_code
+    assert a == [200, 200] and b == 200
