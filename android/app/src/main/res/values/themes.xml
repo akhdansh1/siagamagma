@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.SiagaMagma" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#1E1B18</item>
+        <item name="android:windowBackground">@color/ash</item>
+    </style>
+</resources>

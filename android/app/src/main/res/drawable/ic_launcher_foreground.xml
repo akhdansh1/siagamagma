@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- gunung -->
+    <path android:fillColor="#F4EFE6" android:pathData="M24,78 L46,44 L50,48 L58,48 L62,44 L84,78 Z" />
+    <!-- kawah lava -->
+    <path android:fillColor="#D9480F" android:pathData="M46,44 L50,48 L58,48 L62,44 L58,52 L54,49 L50,52 Z" />
+    <!-- kepulan -->
+    <path android:fillColor="#F08C00" android:pathData="M54,40 C48,40 46,34 50,31 C49,26 55,23 58,27 C62,24 67,28 64,33 C67,37 62,41 58,39 Z" />
+</vector>
