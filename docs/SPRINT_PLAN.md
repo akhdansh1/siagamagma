@@ -1,6 +1,6 @@
 # Rencana Sprint — MAGMA API Hack 2026
 
-> Update 10 Des: backend + app Android versi pertama SUDAH JADI dan jalan dengan data contoh (mode mock). Sisa pekerjaan utama: sambungkan ke API asli setelah briefing, deploy HTTPS, uji di HP, dokumentasi & video.
+> Update 10 Des sore: backend sudah disesuaikan dengan dokumentasi resmi MAGMA Open API v2 (login, 6 endpoint, zona rawan bencana). Tinggal isi App ID + Secret Key, uji live, deploy HTTPS, uji di HP, dokumentasi & video.
 
 Deadline kumpul: **sebelum 14 Des 2026**. Anggap aja **Minggu 13 Des jam 21.00** biar ada buffer, terus tanya panitia jam pastinya.
 

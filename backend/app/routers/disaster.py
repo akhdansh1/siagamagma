@@ -6,16 +6,19 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
-from fastapi import APIRouter, HTTPException, Path, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 
-from ..cache import Entry
+from ..cache import Entry, TTLCache
 from ..magma_client import LoginRateLimited, MagmaError
-from ..schemas import SAMPLE_SOURCE, EarthquakeList, Envelope, LandslideList, Meta, VolcanoList, VolcanoOne
+from ..schemas import (
+    SAMPLE_SOURCE, EarthquakeList, Envelope, LandslideList, LocationRiskOne, Meta, VolcanoList, VolcanoOne,
+)
+from ..sources import volcano_detail
 
 log = logging.getLogger("api")
 router = APIRouter(prefix="/api/v1", tags=["kebencanaan"])
 
-CODE = Path(..., pattern=r"^[A-Za-z0-9_-]{1,32}$")
+CODE = Path(..., pattern=r"^[A-Za-z0-9]{2,8}$", description="Kode gunung api, mis. KRA")
 
 
 def _meta(request: Request, e: Entry, from_cache: bool, stale_reason: str | None = None) -> Meta:
@@ -37,13 +40,12 @@ def _meta(request: Request, e: Entry, from_cache: bool, stale_reason: str | None
     return m
 
 
-async def _serve(request: Request, key: str, fetch: Callable[[], Awaitable[Any]]) -> Envelope:
-    cache = request.app.state.cache
+async def _cached(request: Request, cache: TTLCache, key: str, fetch: Callable[[], Awaitable[Any]]) -> Envelope:
     try:
         entry, from_cache = await cache.get_or_fetch(key, fetch)
         meta = _meta(request, entry, from_cache)
     except (MagmaError, LoginRateLimited) as err:
-        log.warning("upstream gagal untuk %s: %s", key, err)
+        log.warning("upstream gagal untuk %s: %s", key.split(":")[0], err)
         entry = cache.peek(key)
         if entry is None:
             raise HTTPException(status_code=503, detail="Data MAGMA belum tersedia. Coba beberapa saat lagi.")
@@ -54,25 +56,46 @@ async def _serve(request: Request, key: str, fetch: Callable[[], Awaitable[Any]]
     return Envelope(data=entry.value, meta=meta)
 
 
-@router.get("/gunungapi", response_model=VolcanoList)
+@router.get("/gunungapi", response_model=VolcanoList, summary="Status semua gunung api aktif")
 async def list_volcanoes(request: Request):
-    src = request.app.state.source
-    return await _serve(request, "gunungapi:list", lambda: src.fetch_list("gunungapi"))
+    st = request.app.state
+    return await _cached(request, st.cache, "gunungapi", st.source.volcanoes)
 
 
-@router.get("/gunungapi/{code}", response_model=VolcanoOne)
-async def volcano_detail(request: Request, code: str = CODE):
-    src = request.app.state.source
-    return await _serve(request, f"gunungapi:{code}", lambda: src.fetch_detail("gunungapi", code))
+@router.get("/gunungapi/{code}", response_model=VolcanoOne, summary="Status + laporan aktivitas terbaru")
+async def get_volcano(request: Request, code: str = CODE):
+    st = request.app.state
+    code = code.upper()
+    # Status resmi selalu dari daftar terkini (cache bersama), laporan VAR di-cache lebih lama
+    listing = await _cached(request, st.cache, "gunungapi", st.source.volcanoes)
+    return await _cached(
+        request, st.detail_cache, f"gunungapi:{code}",
+        lambda: volcano_detail(st.source, listing.data, code),
+    )
 
 
-@router.get("/gempa", response_model=EarthquakeList)
+@router.get("/gempa", response_model=EarthquakeList, summary="Kajian gempa bumi terbaru")
 async def list_earthquakes(request: Request):
-    src = request.app.state.source
-    return await _serve(request, "gempa:list", lambda: src.fetch_list("gempa"))
+    st = request.app.state
+    return await _cached(request, st.cache, "gempa", st.source.earthquakes)
 
 
-@router.get("/gerakan-tanah", response_model=LandslideList)
+@router.get("/gerakan-tanah", response_model=LandslideList, summary="Tanggapan gerakan tanah terbaru")
 async def list_landslides(request: Request):
-    src = request.app.state.source
-    return await _serve(request, "gerakan-tanah:list", lambda: src.fetch_list("gerakan-tanah"))
+    st = request.app.state
+    return await _cached(request, st.cache, "gerakan-tanah", st.source.landslides)
+
+
+@router.get("/lokasi-saya", response_model=LocationRiskOne, summary="Zona rawan bencana di sebuah koordinat")
+async def location_risk(
+    request: Request,
+    lat: float = Query(..., ge=-11.5, le=6.5, description="Lintang (wilayah Indonesia)"),
+    lon: float = Query(..., ge=94.5, le=141.5, description="Bujur (wilayah Indonesia)"),
+):
+    st = request.app.state
+    # Dibulatkan ~100 m: cukup untuk zona peta, dan koordinat persis pengguna tidak disimpan
+    lat_r, lon_r = round(lat, 3), round(lon, 3)
+    return await _cached(
+        request, st.location_cache, f"lokasi:{lat_r}:{lon_r}",
+        lambda: st.source.location_risk(lat_r, lon_r),
+    )

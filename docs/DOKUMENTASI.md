@@ -11,6 +11,8 @@
 ## 3. Fitur Utama dan Cara Kerja
 | Fitur | Cara kerja |
 |---|---|
+| Zona rawan bencana di lokasi pengguna | Koordinat pengguna (dibulatkan ±100 m) dicocokkan dengan peta kawasan rawan bencana PVMBG; ditampilkan KRB gunung api, kerentanan gerakan tanah, kawasan rawan gempa bumi dan tsunami |
+| Laporan aktivitas gunung api | Laporan harian (VAR) terbaru ditampilkan apa adanya: rekomendasi, pengamatan visual, klimatologi, kegempaan |
 | Status gunung api | Menampilkan status resmi dari MAGMA tanpa perubahan |
 | Informasi gempa bumi & gerakan tanah | Daftar kejadian terkini beserta lokasi, waktu, dan jarak dari pengguna |
 | Peta kebencanaan | Peta OpenStreetMap dengan penanda berwarna sesuai tingkat aktivitas resmi |
@@ -30,12 +32,20 @@ Aplikasi Android  ──HTTPS──>  Backend SiagaMagma (FastAPI)  ──Bearer
 ## 4. Pemanfaatan API MAGMA
 | Endpoint MAGMA | Digunakan untuk |
 |---|---|
-| [ISI] | [ISI] |
+| `POST /login/stakeholder` | Memperoleh token akses (sekali, disimpan dan digunakan ulang) |
+| `GET /v2/volcano/list` | Daftar gunung api aktif: kode, nama, lokasi, koordinat, level, tanggal berlaku |
+| `GET /v2/volcano/list/status` | Label resmi tingkat aktivitas per level (mis. "Level III (Siaga)") |
+| `GET /v2/volcano/var/{code}` | Laporan aktivitas terbaru: rekomendasi, visual, klimatologi, kegempaan |
+| `GET /v2/earthquake-tsunami` | Kajian gempa bumi: magnitudo, kedalaman, potensi tsunami, analisis, rekomendasi |
+| `GET /v2/ground-movement` | Tanggapan gerakan tanah: lokasi, deskripsi, kondisi daerah, rekomendasi |
+| `GET /public/geohazard/my-location` | Zona rawan bencana pada titik lokasi pengguna (KRB gunung api, gerakan tanah, gempa, tsunami) |
 
 Kepatuhan terhadap Ketentuan Teknis dan Keamanan:
 - Seluruh permintaan ke API MAGMA dilakukan dari backend; aplikasi tidak menyimpan Secret Key maupun token akses.
 - Token akses disimpan di server dan digunakan ulang; login dibatasi maksimal satu kali per jam.
-- Respons disimpan sementara (cache) dengan TTL [ISI] detik; tidak ada polling di bawah 3 detik.
+- Request ke API MAGMA dibatasi maksimal 50 per menit (batas API: 60/menit, 5.000/hari); respons `429` dipatuhi sesuai header `Retry-After`.
+- Respons disimpan sementara (cache): daftar 5 menit, laporan aktivitas 30 menit, zona rawan 24 jam; tidak ada polling di bawah 3 detik.
+- Secret Key tidak pernah tertulis di log (log pustaka HTTP yang mencatat URL beserta query dimatikan; diuji otomatis).
 - Data yang kedaluwarsa ditandai dan tidak ditampilkan sebagai data terkini.
 - Setiap tampilan mencantumkan sumber "MAGMA Indonesia, PVMBG", waktu pembaruan, dan keterangan bahwa aplikasi bukan kanal peringatan resmi PVMBG.
 - Status dan tingkat aktivitas ditampilkan sesuai sumber resmi, tanpa diubah atau diprakirakan.
