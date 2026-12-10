@@ -26,17 +26,22 @@ python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\
 pip install -r requirements-dev.txt
 cp .env.example .env                                     # MAGMA_MODE=mock: contoh respons dari dokumentasi
 pytest -q                                                # 25 tes, MAGMA tiruan dgn contoh respons resmi
-uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log
+python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18100 --no-access-log
 ```
-`--no-access-log` supaya koordinat pengguna di `/lokasi-saya` tidak tercatat di log.
-Swagger: `http://localhost:8000/docs`
+- `--no-access-log`: supaya koordinat pengguna di `/lokasi-saya` tidak tercatat di log.
+- Port **18100** di `127.0.0.1`: di workstation, port 8000 dan 8100 sudah dipakai server lain. Bind ke `127.0.0.1`
+  membuat uvicorn langsung error kalau port sudah terpakai (tidak diam-diam berbagi port).
+- Windows: pakai `python -m uvicorn`, bukan `uvicorn.exe` (bisa diblokir Smart App Control).
+- Untuk diakses dari HP di jaringan yang sama, ganti host jadi `0.0.0.0` setelah memastikan port-nya kosong:
+  `Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 18100`
+Swagger: `http://127.0.0.1:18100/docs`
 
 ### Pindah ke data asli
 Endpoint & format sudah disesuaikan dengan dokumentasi resmi **MAGMA Open API v2**
 (https://documenter.getpostman.com/view/8106830/2sBY4Mu1rW). Tinggal:
 1. `.env`: `MAGMA_MODE=live`, isi `MAGMA_APP_ID` dan `MAGMA_SECRET_KEY` dari panitia
-2. Jalankan backend, lalu panggil **sekali** `curl localhost:8000/api/v1/gunungapi` (memicu login pertama, token disimpan)
-3. Cek `curl localhost:8000/health` → `has_token: true`, `token_expired_at` terisi
+2. Jalankan backend, cek dulu `curl.exe http://127.0.0.1:18100/health` menunjukkan `"mode":"live"` (memastikan yang menjawab memang SiagaMagma)
+3. Panggil **sekali** `curl.exe http://127.0.0.1:18100/api/v1/gunungapi` (memicu login pertama, token disimpan), lalu cek `/health` lagi → `has_token: true`, `token_expired_at` terisi
 4. Bandingkan beberapa status di app dengan magma.esdm.go.id
 
 Catatan: login berhasil dibatasi 1x/jam dan percobaan gagal 10x/jam per app_id. Kalau salah isi kredensial,
@@ -61,7 +66,7 @@ cd android
 # Emulator + backend di laptop yang sama (default):
 ./gradlew assembleDebug
 # HP asli di Wi-Fi yang sama dengan laptop:
-./gradlew assembleDebug -PSIAGA_BASE_URL=http://192.168.x.x:8000/
+./gradlew assembleDebug -PSIAGA_BASE_URL=http://192.168.x.x:18100/
 # Rilis untuk demo/penjurian (WAJIB HTTPS):
 ./gradlew assembleRelease -PSIAGA_BASE_URL=https://domain-backend-kamu/
 ```

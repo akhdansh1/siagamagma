@@ -291,3 +291,24 @@ def test_adapter_volkano_advisory_bukan_krb():
     r = adapters.location_risk(raw)
     assert r.volcano is None and "survei deliniasi" in r.volcano_advisory.remark
     assert not hasattr(r.volcano_advisory, "krb_level")
+
+
+# ---------- temuan dari data asli (10 Des) ----------
+
+def test_koordinat_di_luar_indonesia_ditandai_tidak_diubah():
+    raw = {"data": [{"id": "a", "latitude": 5.210082, "longitude": 48.262233},
+                    {"id": "b", "latitude": 5.210082, "longitude": 96.262233}]}
+    a, b = adapters.landslides(raw)
+    assert a.coordinates_in_indonesia is False and a.longitude == 48.262233  # nilai sumber tetap
+    assert b.coordinates_in_indonesia is True
+
+
+def test_intensitas_kosong_jadi_none():
+    q = adapters.earthquakes({"data": [{"id": "x", "intensitas": ""}, {"id": "y", "intensitas": "III MMI"}]})
+    assert q[0].intensity is None and q[1].intensity == "III MMI"
+
+
+def test_nama_penulis_ganda_dirapikan():
+    assert adapters.author_name("Yulianto#Yulianto") == "Yulianto"
+    assert adapters.author_name("A#B") == "A, B"
+    assert adapters.author_name("") is None
