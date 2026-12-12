@@ -9,6 +9,8 @@ import id.siagamagma.data.VolcanoDetail
 import id.siagamagma.util.LatLon
 import id.siagamagma.util.distanceKm
 import id.siagamagma.util.formatIsoLocal
+import id.siagamagma.util.formatSourceDateTime
+import id.siagamagma.util.formatDateId
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -61,5 +63,11 @@ class ContractTest {
     @Test fun fetchedAtParsed() {
         val env = json.decodeFromString<Envelope<VolcanoDetail>>(res("volcano"))
         assertTrue(formatIsoLocal(env.meta.fetchedAt) != env.meta.fetchedAt)
+    }
+
+    @Test fun sourceDateTimeFormatted() {
+        assertEquals("22 Nov 2026, 14.54 WIB", formatSourceDateTime("2026-11-22 14:54:39 WIB"))
+        assertEquals("teks aneh", formatSourceDateTime("teks aneh"))
+        assertEquals("10 Des 2026", formatDateId("2026-12-10"))
     }
 }
