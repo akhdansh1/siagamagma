@@ -40,3 +40,10 @@ private val ID_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm z", Local
 fun formatIsoLocal(iso: String): String = runCatching {
     OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault()).format(ID_FORMAT)
 }.getOrDefault(iso)
+
+private val ID_DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale("id", "ID"))
+
+/** "2026-12-10" -> "10 Des 2026". Kalau formatnya lain, tampilkan teks aslinya. */
+fun formatDateId(raw: String): String = runCatching {
+    java.time.LocalDate.parse(raw.take(10)).format(ID_DATE)
+}.getOrDefault(raw)

@@ -30,6 +30,7 @@ Sesuai Ketentuan Teknis Bagian 10 dan Peraturan Bagian 6 poin 5. Versi Android d
 | OkHttp | 4.12.0 | https://github.com/square/okhttp | Apache-2.0 |
 | kotlinx.serialization JSON | 1.6.3 | https://github.com/Kotlin/kotlinx.serialization | Apache-2.0 |
 | osmdroid | 6.1.18 | https://github.com/osmdroid/osmdroid | Apache-2.0 |
+| Plus Jakarta Sans (huruf) | Google Fonts, statis dari variable font | https://github.com/tokotype/PlusJakartaSans | OFL-1.1 |
 | JUnit (tes) | 4.13.2 | https://github.com/junit-team/junit4 | EPL-1.0 |
 | Robolectric (tes) | 4.12.2 | https://github.com/robolectric/robolectric | MIT |
 

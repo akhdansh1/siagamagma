@@ -4,17 +4,22 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,10 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.siagamagma.BuildConfig
 import id.siagamagma.ui.SiagaViewModel
-import id.siagamagma.ui.components.OutlinedCard
-import id.siagamagma.ui.components.SectionLabel
-import id.siagamagma.ui.theme.Ash
-import id.siagamagma.ui.theme.Basalt
+import id.siagamagma.ui.components.AppCard
+import id.siagamagma.ui.components.AppTopBar
+import id.siagamagma.ui.components.SectionHeader
 import id.siagamagma.work.Notifier
 
 @Composable
@@ -47,23 +51,30 @@ fun AboutScreen(vm: SiagaViewModel) {
         vm.setNotifications(granted)
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().background(Basalt).padding(16.dp)) {
-            Text("Pengaturan & Tentang", style = MaterialTheme.typography.headlineMedium, color = Ash)
-        }
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel("Notifikasi")
-            OutlinedCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+    Scaffold(
+        topBar = { AppTopBar("Setelan") },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SectionHeader("Notifikasi")
+            AppCard {
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Beri tahu saat status berubah", style = MaterialTheme.typography.titleMedium)
+                            Text("Beri tahu saat status berubah", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Dicek sekitar tiap 15 menit. Hanya untuk gunung api dalam radius di bawah.",
+                                "Dicek sekitar tiap 15 menit untuk gunung api di dalam radius pilihan Anda.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = settings.notificationsEnabled,
                             onCheckedChange = { on ->
@@ -73,29 +84,39 @@ fun AboutScreen(vm: SiagaViewModel) {
                             },
                         )
                     }
-                    Text("Radius: ${radius.toInt()} km", style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = radius,
-                        onValueChange = { radius = it },
-                        onValueChangeFinished = { vm.setRadius(radius.toInt()) },
-                        valueRange = 10f..300f,
-                        steps = 28,
-                    )
-                    if (location == null) {
-                        Text(
-                            "Lokasi belum aktif. Tanpa lokasi, notifikasi berlaku untuk semua gunung api.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline)
+                    Column(Modifier.padding(16.dp)) {
+                        Row {
+                            Text("Radius pemantauan", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Text("${radius.toInt()} km", style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = radius,
+                            onValueChange = { radius = it },
+                            onValueChangeFinished = { vm.setRadius(radius.toInt()) },
+                            valueRange = 10f..300f,
+                            steps = 28,
                         )
+                        if (location == null) {
+                            Text(
+                                "Lokasi belum aktif, jadi notifikasi berlaku untuk semua gunung api. Aktifkan lokasi di Beranda.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { vm.sendTestNotification() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Kirim notifikasi uji")
+                        }
                     }
-                    OutlinedButton(onClick = { vm.sendTestNotification() }) { Text("Kirim notifikasi uji") }
                 }
             }
 
-            SectionLabel("Sumber data")
-            OutlinedCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("MAGMA Indonesia, PVMBG — Badan Geologi", style = MaterialTheme.typography.titleMedium)
+            SectionHeader("Tentang data")
+            AppCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("MAGMA Indonesia, PVMBG, Badan Geologi", style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Status dan rekomendasi ditampilkan apa adanya sesuai sumber resmi, tanpa diubah, " +
                             "ditafsirkan ulang, atau diprakirakan.",
@@ -110,15 +131,25 @@ fun AboutScreen(vm: SiagaViewModel) {
                 }
             }
 
-            SectionLabel("Peta")
-            Text("Peta © OpenStreetMap contributors, dirender dengan osmdroid (Apache-2.0).", style = MaterialTheme.typography.bodySmall)
-
-            SectionLabel("Aplikasi")
-            Text(
-                "Versi ${BuildConfig.VERSION_NAME} · Dibuat untuk MAGMA API Hack 2026\nServer: ${BuildConfig.BASE_URL}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionHeader("Aplikasi")
+            AppCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    InfoLine("Versi", BuildConfig.VERSION_NAME)
+                    InfoLine("Peta", "© OpenStreetMap contributors, osmdroid")
+                    InfoLine("Huruf", "Plus Jakarta Sans (OFL)")
+                    InfoLine("Dibuat untuk", "MAGMA API Hack 2026")
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(110.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
