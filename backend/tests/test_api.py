@@ -222,6 +222,16 @@ def test_upstream_gagal_pakai_data_lama_ditandai_stale(tmp_path):
     assert body["meta"]["is_stale"] is True and body["meta"]["stale_reason"]
 
 
+def test_laporan_dalam_ttl_cache_detail_tidak_ditandai_stale(tmp_path):
+    # Bug dari uji di HP: laporan VAR (TTL 30 menit) sudah ditandai kedaluwarsa setelah 15 menit
+    with live(tmp_path, FakeMagma()) as c:
+        c.get("/api/v1/gunungapi/KRA")
+        c.app.state.detail_cache._data["gunungapi:KRA"].fetched_at -= 17 * 60
+        c.app.state.cache._data["gunungapi"].fetched_at -= 60
+        meta = c.get("/api/v1/gunungapi/KRA").json()["meta"]
+    assert meta["is_stale"] is False and meta["from_cache"] is True
+
+
 def test_429_dipatuhi_tanpa_retry_berulang(tmp_path):
     fake = FakeMagma()
     with live(tmp_path, fake) as c:

@@ -21,11 +21,14 @@ router = APIRouter(prefix="/api/v1", tags=["kebencanaan"])
 CODE = Path(..., pattern=r"^[A-Za-z0-9]{2,8}$", description="Kode gunung api, mis. KRA")
 
 
-def _meta(request: Request, e: Entry, from_cache: bool, stale_reason: str | None = None) -> Meta:
+def _meta(request: Request, cache: TTLCache, e: Entry, from_cache: bool, stale_reason: str | None = None) -> Meta:
     s = request.app.state.settings
     sample = request.app.state.source.is_sample
     age = time.time() - e.fetched_at
-    is_stale = stale_reason is not None or age > s.stale_after_seconds
+    # Data yang masih dalam TTL cache-nya sendiri itu data terkini menurut desain (mis. laporan VAR di-cache
+    # 30 menit, zona rawan 24 jam). Batas kedaluwarsa = yang lebih panjang antara stale_after dan TTL cache.
+    limit = max(s.stale_after_seconds, cache.ttl)
+    is_stale = stale_reason is not None or age > limit
     if is_stale and stale_reason is None:
         stale_reason = "Data cache sudah kedaluwarsa"
     m = Meta(
@@ -43,14 +46,14 @@ def _meta(request: Request, e: Entry, from_cache: bool, stale_reason: str | None
 async def _cached(request: Request, cache: TTLCache, key: str, fetch: Callable[[], Awaitable[Any]]) -> Envelope:
     try:
         entry, from_cache = await cache.get_or_fetch(key, fetch)
-        meta = _meta(request, entry, from_cache)
+        meta = _meta(request, cache, entry, from_cache)
     except (MagmaError, LoginRateLimited) as err:
         log.warning("upstream gagal untuk %s: %s", key.split(":")[0], err)
         entry = cache.peek(key)
         if entry is None:
             raise HTTPException(status_code=503, detail="Data MAGMA belum tersedia. Coba beberapa saat lagi.")
         # Tetap tampilkan data lama, tapi DITANDAI tidak terkini
-        meta = _meta(request, entry, True, "Gagal memperbarui dari MAGMA, menampilkan data terakhir")
+        meta = _meta(request, cache, entry, True, "Gagal memperbarui dari MAGMA, menampilkan data terakhir")
     if entry.value is None:
         raise HTTPException(status_code=404, detail="Data tidak ditemukan")
     return Envelope(data=entry.value, meta=meta)

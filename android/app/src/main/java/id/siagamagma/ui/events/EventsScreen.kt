@@ -87,7 +87,7 @@ fun EventsScreen(vm: SiagaViewModel) {
                     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (tab == 0) {
-                EventList(quakes, onRetry = vm::refreshEvents) { q -> QuakeCard(q, location) }
+                EventList(quakes, onRetry = vm::refreshEvents, header = { QuakeExplainer() }) { q -> QuakeCard(q, location) }
             } else {
                 EventList(slides, onRetry = vm::refreshEvents) { l -> LandslideCard(l, location) }
             }
@@ -99,6 +99,7 @@ fun EventsScreen(vm: SiagaViewModel) {
 private fun <T> EventList(
     state: Loadable<Envelope<List<T>>>,
     onRetry: () -> Unit,
+    header: (@Composable () -> Unit)? = null,
     card: @Composable (T) -> Unit,
 ) {
     val env = state.value
@@ -110,11 +111,29 @@ private fun <T> EventList(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { DataNotice(env.meta) }
+            header?.let { h -> item { h() } }
             if (env.data.isEmpty()) item { Text("Belum ada laporan kejadian.", style = MaterialTheme.typography.bodyMedium) }
             items(env.data) { card(it) }
             item { SourceFooter(env.meta) }
         }
     }
+}
+
+/**
+ * Nama lokasi dari sumber (mis. "GORONTALOUTARA-GORONTALO") ditampilkan APA ADANYA, tapi diberi titik patah
+ * tak terlihat setelah "-" supaya baris terpotong di tanda hubung, bukan di tengah kata ("GORONT / ALO").
+ */
+internal fun wrapAtHyphen(text: String): String = text.replace("-", "-\u200B")
+
+/** Feed ini kajian geologi PVMBG untuk gempa signifikan, bukan daftar semua gempa secara real time. */
+@Composable
+private fun QuakeExplainer() {
+    Text(
+        "Daftar ini berisi kajian geologi PVMBG untuk gempa bumi yang signifikan, jadi tidak muncul setiap hari. " +
+            "Untuk info gempa yang baru saja terjadi, pantau kanal resmi BMKG.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private fun distanceText(user: LatLon?, lat: Double?, lon: Double?, valid: Boolean = true): String? = when {
@@ -150,7 +169,7 @@ private fun QuakeCard(q: Earthquake, user: LatLon?) {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(q.nearestCity ?: q.location ?: "Lokasi tidak tersedia", style = MaterialTheme.typography.titleMedium)
+                    Text(wrapAtHyphen(q.nearestCity ?: q.location ?: "Lokasi tidak tersedia"), style = MaterialTheme.typography.titleMedium)
                     Text(
                         listOfNotNull(q.time?.let(::formatSourceDateTime), q.depthKm?.let { "kedalaman ${it.toInt()} km" }).joinToString(", "),
                         style = MaterialTheme.typography.bodySmall,
