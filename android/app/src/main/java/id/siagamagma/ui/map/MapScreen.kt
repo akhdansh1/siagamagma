@@ -34,6 +34,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.siagamagma.util.formatIsoLocal
 import id.siagamagma.data.Volcano
 import id.siagamagma.ui.SiagaViewModel
 import id.siagamagma.ui.components.DataNotice
@@ -98,6 +99,7 @@ fun MapScreen(vm: SiagaViewModel, onOpenVolcano: (String) -> Unit) {
         }
         Legend(
             source = state.value?.meta?.source,
+            updatedAt = state.value?.meta?.fetchedAt?.let(::formatIsoLocal),
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 28.dp),
         )
     }
@@ -140,7 +142,7 @@ private fun dot(context: Context, color: Int, sizeDp: Int): Drawable {
 }
 
 @Composable
-private fun Legend(source: String?, modifier: Modifier = Modifier) {
+private fun Legend(source: String?, updatedAt: String?, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(MaterialTheme.shapes.medium)
@@ -158,6 +160,11 @@ private fun Legend(source: String?, modifier: Modifier = Modifier) {
             }
         }
         Text("Sumber: ${source ?: "-"}", style = MaterialTheme.typography.labelSmall, color = Basalt)
+        // Ketentuan Teknis 8.1: waktu pembaruan wajib tampil di setiap tampilan informasi kebencanaan
+        updatedAt?.let {
+            Text("Diperbarui $it", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text("Bukan kanal peringatan resmi PVMBG", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
