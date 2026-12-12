@@ -5,6 +5,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import id.siagamagma.ui.splash.AnimatedSplash
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -58,8 +64,12 @@ class MainActivity : ComponentActivity() {
     private val pendingVolcano = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Splash sistem langsung diganti splash beranimasi (bingkai pertamanya identik, jadi tidak berkedip)
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         pendingVolcano.value = intent?.getStringExtra(EXTRA_VOLCANO_CODE)
+        // Dibuka dari notifikasi: langsung ke detail gunung, tanpa animasi pembuka
+        val showSplash = savedInstanceState == null && pendingVolcano.value == null
         setContent {
             SiagaTheme {
                 val nav = rememberNavController()
@@ -70,7 +80,11 @@ class MainActivity : ComponentActivity() {
                         pendingVolcano.value = null
                     }
                 }
-                AppScaffold(nav, vm)
+                Box(Modifier.fillMaxSize()) {
+                    AppScaffold(nav, vm)
+                    var splash by rememberSaveable { mutableStateOf(showSplash) }
+                    if (splash) AnimatedSplash(onFinished = { splash = false })
+                }
             }
         }
     }
