@@ -47,9 +47,9 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val TABS = listOf(
     Tab("home", "Beranda", Icons.Filled.Home),
     Tab("map", "Peta", Icons.Filled.LocationOn),
-    Tab("volcanoes", "Gunung Api", Icons.AutoMirrored.Filled.List),
+    Tab("volcanoes", "Gunung", Icons.AutoMirrored.Filled.List),
     Tab("events", "Kejadian", Icons.Filled.Warning),
-    Tab("about", "Pengaturan", Icons.Filled.Settings),
+    Tab("about", "Setelan", Icons.Filled.Settings),
 )
 
 class MainActivity : ComponentActivity() {

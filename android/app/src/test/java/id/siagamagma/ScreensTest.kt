@@ -71,7 +71,7 @@ class ScreensTest {
         waitText("KRB 3")
         shot("2_beranda_lokasi")
 
-        rule.onNodeWithText("Gunung Api").performClick()
+        rule.onNodeWithText("Gunung").performClick()
         waitText("Anak Krakatau")
         shot("3_daftar")
 
