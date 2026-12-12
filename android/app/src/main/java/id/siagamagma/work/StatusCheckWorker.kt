@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import id.siagamagma.SiagaApp
 import id.siagamagma.util.LatLon
 import id.siagamagma.util.distanceFrom
+import id.siagamagma.util.formatDateId
 import id.siagamagma.util.formatKm
 import java.util.concurrent.TimeUnit
 
@@ -48,7 +49,9 @@ class StatusCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
                     applicationContext,
                     id = v.code.hashCode(),
                     title = "${prefix}Status ${v.name} berubah",
-                    body = "Status kini: ${v.status}$dist. Sebelumnya: $before. " +
+                    // Ketentuan Teknis 8.1: sumber, waktu berlaku/pembaruan, dan keterangan bukan kanal resmi
+                    body = "Status kini: ${v.status}$dist, berlaku sejak ${v.levelSince?.let(::formatDateId) ?: "-"}. " +
+                        "Sebelumnya: $before. " +
                         "Sumber: ${env.meta.source}. ${env.meta.disclaimer}",
                     volcanoCode = v.code,
                 )
