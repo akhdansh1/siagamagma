@@ -1,20 +1,25 @@
 # Dokumentasi Aplikasi SiagaMagma
 
-> Template dokumentasi resmi untuk pengumpulan MAGMA API Hack 2026. Ganti bagian bertanda [ISI].
-
 ## 1. Nama dan Deskripsi Aplikasi
 **SiagaMagma** adalah aplikasi mobile informasi kebencanaan geologi berbasis lokasi yang memanfaatkan API MAGMA Indonesia. Aplikasi menyajikan status gunung api, informasi gempa bumi, dan gerakan tanah di sekitar pengguna, serta mengirimkan notifikasi ketika status resmi gunung api di dekat pengguna berubah.
 
 ## 2. Permasalahan yang Ingin Diselesaikan
-[ISI: siapa penggunanya, apa masalahnya (misal informasi status tersebar, warga di sekitar gunung api terlambat mengetahui perubahan status), dan dampaknya.]
+Indonesia memiliki 69 gunung api aktif yang dipantau PVMBG, ditambah ancaman gempa bumi, tsunami, dan gerakan tanah. Informasi resminya sudah tersedia di MAGMA Indonesia, tetapi bagi warga, wisatawan, dan pendaki informasi tersebut belum tentu sampai tepat waktu dan dalam bentuk yang mudah dipahami. Tiga hal yang sering terjadi:
+
+1. Masyarakat tidak tahu apakah tempat tinggal atau tujuan perjalanannya berada di kawasan rawan bencana (KRB gunung api, zona kerentanan gerakan tanah, kawasan rawan gempa bumi dan tsunami).
+2. Perubahan status gunung api di sekitar pengguna baru diketahui belakangan, padahal rekomendasi resmi (mis. radius aman) berubah mengikuti status.
+3. Informasi beredar dari sumber tidak resmi tanpa keterangan sumber dan waktu, sehingga rawan salah tafsir.
+
+SiagaMagma mendekatkan informasi resmi tersebut ke pengguna berdasarkan lokasinya: menampilkan kawasan rawan bencana di titik pengguna, gunung api terdekat beserta status dan rekomendasi resminya, serta memberi notifikasi saat status resmi gunung api dalam radius pilihan pengguna berubah. Seluruh status dan rekomendasi ditampilkan apa adanya dari MAGMA Indonesia, disertai sumber dan waktu pembaruan.
 
 ## 3. Fitur Utama dan Cara Kerja
 | Fitur | Cara kerja |
 |---|---|
 | Zona rawan bencana di lokasi pengguna | Koordinat pengguna (dibulatkan ±100 m) dicocokkan dengan peta kawasan rawan bencana PVMBG; ditampilkan KRB gunung api, kerentanan gerakan tanah, kawasan rawan gempa bumi dan tsunami |
 | Laporan aktivitas gunung api | Laporan harian (VAR) terbaru ditampilkan apa adanya: rekomendasi, pengamatan visual, klimatologi, kegempaan |
+| Foto pengamatan | Foto dari laporan aktivitas ditampilkan di dalam aplikasi (dapat diperbesar), lengkap dengan keterangan gunung, tanggal laporan, dan sumber |
 | Status gunung api | Menampilkan status resmi dari MAGMA tanpa perubahan |
-| Informasi gempa bumi & gerakan tanah | Daftar kejadian terkini beserta lokasi, waktu, dan jarak dari pengguna |
+| Informasi gempa bumi & gerakan tanah | Kajian geologi gempa bumi signifikan dan tanggapan gerakan tanah dari PVMBG, beserta lokasi, waktu, jarak dari pengguna, analisis, dan rekomendasi resmi |
 | Peta kebencanaan | Peta OpenStreetMap dengan penanda berwarna sesuai tingkat aktivitas resmi |
 | Gunung api terdekat | Menghitung jarak garis lurus dari lokasi pengguna ke setiap gunung api |
 | Pencarian dan filter | Mencari gunung api berdasarkan nama/provinsi dan menyaring berdasarkan level |
@@ -57,17 +62,17 @@ Lihat `docs/KOMPONEN.md` untuk daftar lengkap beserta versi dan lisensi.
 ### Backend
 ```bash
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env   # isi kredensial
-uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+cp .env.example .env   # MAGMA_MODE=live, isi MAGMA_APP_ID dan MAGMA_SECRET_KEY
+python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18100 --no-access-log
 ```
 ### Aplikasi Android
 ```bash
 cd android
 ./gradlew assembleRelease -PSIAGA_BASE_URL=https://domain-backend/
 ```
-Berkas APK berada di `android/app/build/outputs/apk/release/`. Aplikasi membutuhkan Android 8.0 (API 26) atau lebih baru.
+Backend untuk demo daring diekspos melalui HTTPS (Tailscale Funnel) di `https://desktop-ietvm9c.tail54bc8d.ts.net:10000/`. Berkas APK berada di `android/app/build/outputs/apk/release/`. Aplikasi membutuhkan Android 8.0 (API 26) atau lebih baru.
 
 ## 7. Keamanan
 - Tidak ada kredensial di kode sumber maupun riwayat repositori; contoh konfigurasi tersedia di `backend/.env.example`.
@@ -79,15 +84,17 @@ Berkas APK berada di `android/app/build/outputs/apk/release/`. Aplikasi membutuh
 ## 8. Penggunaan Asisten Kecerdasan Artifisial
 | Asisten AI | Kegunaan |
 |---|---|
-| Claude (Anthropic) | Membantu menyusun kerangka backend, pengujian, dan templat dokumentasi |
-| [ISI] | [ISI] |
+| Claude (Anthropic) | Membantu menulis kode backend (FastAPI) dan aplikasi Android (Kotlin/Compose), pengujian otomatis, peninjauan hasil uji di perangkat, pemindaian dependensi, dan penyusunan dokumentasi. Seluruh kode ditinjau dan diuji oleh tim. |
 
 ## 9. Tautan
-- Repository: [ISI]
+- Repository: https://github.com/akhdansh1/siagamagma
 - Video demo: [ISI]
 - APK: [ISI]
 
 ## 10. Tim
+Nama tim: **Rintis Kode**
+
 | Nama | Peran | Perguruan tinggi |
 |---|---|---|
-| [ISI] | Ketua tim | [ISI] |
+| Akhdan Shalahudin | Ketua tim | [ISI] |
+| [ISI] | [ISI] | [ISI] |

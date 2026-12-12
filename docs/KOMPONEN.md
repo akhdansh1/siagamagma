@@ -1,6 +1,6 @@
 # Daftar Komponen Perangkat Lunak
 
-Sesuai Ketentuan Teknis Bagian 10 dan Peraturan Bagian 6 poin 5. Versi Android diisi setelah project dibuat.
+Sesuai Ketentuan Teknis Bagian 10 dan Peraturan Bagian 6 poin 5. 
 
 ## Backend
 | Nama | Versi | Sumber | Lisensi |
@@ -29,6 +29,8 @@ Sesuai Ketentuan Teknis Bagian 10 dan Peraturan Bagian 6 poin 5. Versi Android d
 | Retrofit + converter kotlinx-serialization | 2.11.0 | https://github.com/square/retrofit | Apache-2.0 |
 | OkHttp | 4.12.0 | https://github.com/square/okhttp | Apache-2.0 |
 | kotlinx.serialization JSON | 1.6.3 | https://github.com/Kotlin/kotlinx.serialization | Apache-2.0 |
+| AndroidX Core SplashScreen | 1.0.1 | https://developer.android.com/jetpack/androidx/releases/core | Apache-2.0 |
+| Coil (coil-compose) | 2.6.0 | https://github.com/coil-kt/coil | Apache-2.0 |
 | osmdroid | 6.1.18 | https://github.com/osmdroid/osmdroid | Apache-2.0 |
 | Plus Jakarta Sans (huruf) | Google Fonts, statis dari variable font | https://github.com/tokotype/PlusJakartaSans | OFL-1.1 |
 | JUnit (tes) | 4.13.2 | https://github.com/junit-team/junit4 | EPL-1.0 |
@@ -43,8 +45,13 @@ Lokasi memakai Android Platform API (`LocationManager`), bukan Google Play Servi
 | Tile peta OpenStreetMap | https://www.openstreetmap.org | ODbL, wajib atribusi "© OpenStreetMap contributors" |
 
 ## Hasil pemindaian kerentanan dependensi
-Backend (`pip-audit -r backend/requirements.txt`, 10 Des 2026):
+Backend (`pip-audit -r backend/requirements.txt`, 12 Des 2026):
 ```
 No known vulnerabilities found
 ```
-Android: [ISI] jalankan OWASP Dependency-Check (mis. plugin Gradle `org.owasp.dependencycheck`) lalu tempel ringkasannya di sini.
+Android (12 Des 2026): seluruh 132 dependensi runtime build rilis (`./gradlew :app:dependencies --configuration releaseRuntimeClasspath`)
+dicocokkan dengan basis data kerentanan OSV (https://osv.dev, mencakup GitHub Advisory Database untuk ekosistem Maven)
+lewat endpoint `https://api.osv.dev/v1/querybatch`:
+```
+132 dependensi diperiksa, 0 kerentanan diketahui
+```

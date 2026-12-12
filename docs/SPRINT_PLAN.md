@@ -54,7 +54,7 @@ Prinsip: **MVP dulu, fitur tambahan belakangan.** Status yang salah = langsung g
 ## Catatan aturan yang gampang kelupaan
 - Status gunung api **tidak boleh diubah/ditafsirkan/diprediksi**. Tampilkan apa adanya.
 - Setiap layar info bencana: sumber "MAGMA Indonesia, PVMBG" + waktu update + "bukan kanal peringatan resmi PVMBG".
-- Jangan pakai logo PVMBG/Badan Geologi/ESDM di app.
+- Jangan pakai logo PVMBG/Badan Geologi/ESDM dengan cara yang memberi kesan aplikasi ini layanan resmi (Ketentuan Teknis 8). Atribusi cukup berupa teks.
 - Komponen runtime wajib open source: **tanpa Google Maps, tanpa FCM, tanpa Google Play Services Location**, tanpa API LLM komersial kecuali ada izin tertulis panitia.
 - Hak ekonomi karya pindah ke PVMBG, jadi jangan masukin kode dari proyek lain yang masih mau dipakai sendiri.
 
