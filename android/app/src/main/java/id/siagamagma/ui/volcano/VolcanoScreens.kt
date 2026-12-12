@@ -59,6 +59,7 @@ import id.siagamagma.ui.components.ExpandableRow
 import id.siagamagma.ui.components.LevelBadge
 import id.siagamagma.ui.components.LevelDot
 import id.siagamagma.ui.components.LoadingState
+import id.siagamagma.ui.components.PhotoViewerDialog
 import id.siagamagma.ui.components.SectionHeader
 import id.siagamagma.ui.components.SourceFooter
 import id.siagamagma.ui.components.StatusPanel
@@ -188,6 +189,7 @@ fun VolcanoDetailScreen(vm: SiagaViewModel, code: String, onBack: () -> Unit) {
     val report = env?.data?.report
 
     LaunchedEffect(code) { vm.loadDetail(code) }
+    var photoUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun open(url: String?) {
         if (url != null) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -230,7 +232,20 @@ fun VolcanoDetailScreen(vm: SiagaViewModel, code: String, onBack: () -> Unit) {
                             modifier = Modifier.padding(16.dp),
                         )
                     }
-                    else -> Report(report, onOpen = ::open)
+                    else -> Report(report, onOpen = ::open, onPhoto = { photoUrl = it })
+                }
+
+                photoUrl?.let { url ->
+                    PhotoViewerDialog(
+                        url = url,
+                        caption = listOfNotNull(
+                            "Foto pengamatan Gunung ${v.name}",
+                            report?.date?.let { "laporan ${formatDateId(it)}" },
+                            "Sumber: MAGMA Indonesia, PVMBG",
+                        ).joinToString(" · "),
+                        onDismiss = { photoUrl = null },
+                        onOpenExternal = { open(it) },
+                    )
                 }
 
                 SourceFooter(env?.meta, sourceUpdatedAt = report?.date?.let { "laporan ${formatDateId(it)}" })
@@ -260,7 +275,7 @@ private fun Facts(v: Volcano, user: LatLon?) {
 }
 
 @Composable
-private fun Report(r: VolcanoReport, onOpen: (String?) -> Unit) {
+private fun Report(r: VolcanoReport, onOpen: (String?) -> Unit, onPhoto: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (r.recommendation.isNotEmpty()) {
             SectionHeader("Rekomendasi resmi")
@@ -299,7 +314,7 @@ private fun Report(r: VolcanoReport, onOpen: (String?) -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (r.photoUrl != null) {
-                OutlinedButton(onClick = { onOpen(r.photoUrl) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { onPhoto(r.photoUrl) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                     Text("Lihat foto")
                 }
             }

@@ -101,6 +101,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
     implementation("org.osmdroid:osmdroid-android:6.1.18")
+    // Foto pengamatan gunung api ditampilkan di dalam aplikasi (bukan dilempar ke browser)
+    implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 

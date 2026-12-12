@@ -65,6 +65,8 @@ class SiagaViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         refreshVolcanoes()
+        // Diambil di awal supaya tab Kejadian langsung berisi saat dibuka (tidak menunggu spinner)
+        refreshEvents()
     }
 
     fun refreshVolcanoes() = viewModelScope.launch {

@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.siagamagma.data.Meta
 import id.siagamagma.ui.theme.Ink
-import id.siagamagma.ui.theme.Level4
 import id.siagamagma.ui.theme.levelColor
 import id.siagamagma.ui.theme.onLevelColor
 import id.siagamagma.util.formatIsoLocal
@@ -264,11 +263,22 @@ fun DataNotice(meta: Meta?, modifier: Modifier = Modifier) {
             NoticeBar("Data contoh, bukan data resmi terkini. Hanya untuk uji tampilan.", Ink, Color.White)
         }
         if (meta.isStale) {
-            NoticeBar(
-                "Data belum diperbarui. ${meta.staleReason ?: ""} Terakhir diambil ${formatIsoLocal(meta.fetchedAt)}.",
-                Level4, Color.White,
-            )
+            // Kuning/amber, bukan merah: merah disisakan untuk status bahaya resmi (Level IV Awas)
+            NoticeBar(staleNoticeText(meta.staleReason, formatIsoLocal(meta.fetchedAt)), StaleBg, StaleFg)
         }
+    }
+}
+
+private val StaleBg = Color(0xFFFFF3D6)
+private val StaleFg = Color(0xFF6B4500)
+
+/** "Data belum diperbarui. <alasan>. Terakhir diambil <waktu>." dengan tanda baca yang rapi. */
+internal fun staleNoticeText(reason: String?, fetchedAt: String): String {
+    val r = reason?.trim()?.trimEnd('.')?.takeIf { it.isNotEmpty() }
+    return buildString {
+        append("Data belum diperbarui.")
+        if (r != null) append(" ").append(r).append(".")
+        append(" Terakhir diambil ").append(fetchedAt).append(".")
     }
 }
 
