@@ -86,7 +86,7 @@ class ScreensTest {
         shot("5_gempa")
 
         rule.onNodeWithText("Gerakan tanah").performClick()
-        waitText("MANDAILING")
+        waitText("Mandailing")
         shot("6_gerakan_tanah")
 
         rule.onNodeWithText("Peta").performClick()

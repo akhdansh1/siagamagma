@@ -1,5 +1,6 @@
 <resources>
-    <color name="ash">#F4EFE6</color>
-    <color name="basalt">#1E1B18</color>
-    <color name="lava">#D9480F</color>
+    <color name="paper">#F4F6F7</color>
+    <color name="sheet">#FFFFFF</color>
+    <color name="ink">#1B2733</color>
+    <color name="crater">#0E7C7B</color>
 </resources>

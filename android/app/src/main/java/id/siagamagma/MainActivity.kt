@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -31,13 +32,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import id.siagamagma.ui.SiagaViewModel
 import id.siagamagma.ui.about.AboutScreen
 import id.siagamagma.ui.events.EventsScreen
 import id.siagamagma.ui.home.HomeScreen
 import id.siagamagma.ui.map.MapScreen
-import id.siagamagma.ui.theme.Basalt
-import id.siagamagma.ui.theme.Lava
 import id.siagamagma.ui.theme.SiagaTheme
 import id.siagamagma.ui.volcano.VolcanoDetailScreen
 import id.siagamagma.ui.volcano.VolcanoListScreen
@@ -47,7 +48,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val TABS = listOf(
     Tab("home", "Beranda", Icons.Filled.Home),
     Tab("map", "Peta", Icons.Filled.LocationOn),
-    Tab("volcanoes", "Gunung", Icons.AutoMirrored.Filled.List),
+    Tab("volcanoes?level={level}", "Gunung", Icons.AutoMirrored.Filled.List),
     Tab("events", "Kejadian", Icons.Filled.Warning),
     Tab("about", "Setelan", Icons.Filled.Settings),
 )
@@ -90,30 +91,36 @@ private fun AppScaffold(nav: NavHostController, vm: SiagaViewModel) {
     val route = backStack?.destination?.route
     val showBar = TABS.any { it.route == route }
     val openVolcano: (String) -> Unit = { code -> nav.navigate("volcano/$code") }
+    val openList: (Int?) -> Unit = { lvl ->
+        nav.navigate(if (lvl != null) "volcanoes?level=$lvl" else "volcanoes") {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = lvl == null }
+            launchSingleTop = true
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBar) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     TABS.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
                             onClick = {
-                                nav.navigate(tab.route) {
+                                nav.navigate(tab.route.substringBefore("?")) {
                                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
                                 }
                             },
                             icon = { Icon(tab.icon, null) },
-                            label = { Text(tab.label, maxLines = 1, style = MaterialTheme.typography.bodySmall) },
+                            label = { Text(tab.label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Lava,
-                                selectedTextColor = Lava,
-                                indicatorColor = Lava.copy(alpha = 0.12f),
-                                unselectedIconColor = Basalt.copy(alpha = 0.6f),
-                                unselectedTextColor = Basalt.copy(alpha = 0.6f),
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )
                     }
@@ -122,9 +129,14 @@ private fun AppScaffold(nav: NavHostController, vm: SiagaViewModel) {
         },
     ) { pad ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad)) {
-            composable("home") { HomeScreen(vm, openVolcano) }
+            composable("home") { HomeScreen(vm, openVolcano, openList) }
             composable("map") { MapScreen(vm, openVolcano) }
-            composable("volcanoes") { VolcanoListScreen(vm, openVolcano) }
+            composable(
+                "volcanoes?level={level}",
+                arguments = listOf(navArgument("level") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                VolcanoListScreen(vm, openVolcano, initialLevel = entry.arguments?.getString("level")?.toIntOrNull())
+            }
             composable("events") { EventsScreen(vm) }
             composable("about") { AboutScreen(vm) }
             composable("volcano/{code}") { entry ->

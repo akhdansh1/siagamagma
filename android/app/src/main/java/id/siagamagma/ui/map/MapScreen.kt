@@ -38,7 +38,6 @@ import id.siagamagma.data.Volcano
 import id.siagamagma.ui.SiagaViewModel
 import id.siagamagma.ui.components.DataNotice
 import id.siagamagma.ui.components.LevelDot
-import id.siagamagma.ui.home.roman
 import id.siagamagma.ui.theme.Basalt
 import id.siagamagma.ui.theme.levelColor
 import id.siagamagma.util.LatLon
@@ -144,21 +143,22 @@ private fun dot(context: Context, color: Int, sizeDp: Int): Drawable {
 private fun Legend(source: String?, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-            .padding(10.dp),
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            (1..4).forEach { lvl ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(1 to "Normal", 2 to "Waspada", 3 to "Siaga", 4 to "Awas").forEach { (lvl, name) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LevelDot(lvl)
-                    Spacer(Modifier.width(4.dp))
-                    Text(roman(lvl), style = MaterialTheme.typography.labelSmall)
+                    LevelDot(lvl, size = 10)
+                    Spacer(Modifier.width(5.dp))
+                    Text(name, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
         Text("Sumber: ${source ?: "-"}", style = MaterialTheme.typography.labelSmall, color = Basalt)
-        Text("Bukan kanal peringatan resmi PVMBG", style = MaterialTheme.typography.labelSmall, color = Basalt)
+        Text("Bukan kanal peringatan resmi PVMBG", style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
