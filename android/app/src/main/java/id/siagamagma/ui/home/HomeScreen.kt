@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,7 +101,16 @@ fun HomeScreen(vm: SiagaViewModel, onOpenVolcano: (String) -> Unit, onOpenList: 
                 when {
                     location == null -> LocationPrompt(locating, locError, askLocation)
                     nearest.isNotEmpty() -> NearestHero(nearest.first(), location, locating, onOpenVolcano, askLocation)
-                    state.loading -> LoadingState()
+                    // Tinggi tetap selagi memuat, supaya kartu di bawahnya tidak melompat
+                    else -> StatusPanel(level = null, modifier = Modifier.height(232.dp)) {
+                        Text("Gunung api terdekat", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (state.error != null && env == null) {
+                            Text(state.error!!, style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            LoadingState()
+                        }
+                    }
                 }
             }
 

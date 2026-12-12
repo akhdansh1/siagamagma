@@ -54,6 +54,7 @@ import id.siagamagma.ui.theme.Level4
 import id.siagamagma.util.LatLon
 import id.siagamagma.util.distanceKm
 import id.siagamagma.util.formatKm
+import id.siagamagma.util.formatSourceDateTime
 import java.util.Locale
 
 @Composable
@@ -151,7 +152,7 @@ private fun QuakeCard(q: Earthquake, user: LatLon?) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(q.nearestCity ?: q.location ?: "Lokasi tidak tersedia", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        listOfNotNull(q.time, q.depthKm?.let { "kedalaman ${it.toInt()} km" }).joinToString(", "),
+                        listOfNotNull(q.time?.let(::formatSourceDateTime), q.depthKm?.let { "kedalaman ${it.toInt()} km" }).joinToString(", "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -195,7 +196,7 @@ private fun LandslideCard(l: Landslide, user: LatLon?) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    listOfNotNull(l.time, distanceText(user, l.latitude, l.longitude, l.coordinatesInIndonesia)).joinToString(", "),
+                    listOfNotNull(l.time?.let(::formatSourceDateTime), distanceText(user, l.latitude, l.longitude, l.coordinatesInIndonesia)).joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                 )

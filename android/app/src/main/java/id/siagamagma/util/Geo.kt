@@ -47,3 +47,16 @@ private val ID_DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale("id", "ID
 fun formatDateId(raw: String): String = runCatching {
     java.time.LocalDate.parse(raw.take(10)).format(ID_DATE)
 }.getOrDefault(raw)
+
+private val ID_DATETIME = DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale("id", "ID"))
+
+/**
+ * "2026-11-22 14:54:39 WIB" -> "22 Nov 2026, 14.54 WIB".
+ * Zona waktu dari sumber dipertahankan apa adanya; kalau format tak dikenal, tampilkan teks asli.
+ */
+fun formatSourceDateTime(raw: String): String = runCatching {
+    val parts = raw.trim().split(" ")
+    val dt = java.time.LocalDateTime.parse("${parts[0]}T${parts[1]}")
+    val zone = parts.drop(2).joinToString(" ")
+    (dt.format(ID_DATETIME) + if (zone.isNotBlank()) " $zone" else "")
+}.getOrDefault(raw)
