@@ -92,7 +92,7 @@ Musik latar video demo: "Presentation" dari pustaka musik CapCut.
 ## 9. Tautan
 - Repository: https://github.com/akhdansh1/siagamagma
 - Video demo: https://drive.google.com/file/d/1Jiyb5qbD9iQ4YKxID5LUubV0k9VEjtnU/view?usp=sharing
-- APK: [ISI]
+- APK: https://github.com/akhdansh1/siagamagma/releases/download/v0.1.0/SiagaMagma-0.1.0.apk (halaman rilis: https://github.com/akhdansh1/siagamagma/releases/tag/v0.1.0)
 
 ## 10. Tim
 Nama tim: **Rintis Kode**
