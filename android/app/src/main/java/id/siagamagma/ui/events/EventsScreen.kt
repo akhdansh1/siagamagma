@@ -232,7 +232,8 @@ private fun LandslideCard(l: Landslide, user: LatLon?) {
                 l.reporter?.let {
                     Text("Pelapor: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                l.shareUrl?.let { url -> LinkButton("Baca laporan lengkap", onClick = { open(url) }) }
+                // Tautan "share" dari API gerakan tanah (magma.esdm.go.id/landslide/investigation/...) saat ini
+                // membuka halaman 404 di situs MAGMA, jadi tidak ditampilkan. Isi laporannya sudah tampil di atas.
             }
         }
     }

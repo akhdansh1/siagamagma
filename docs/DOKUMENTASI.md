@@ -84,11 +84,14 @@ Backend untuk demo daring diekspos melalui HTTPS (Tailscale Funnel) di `https://
 ## 8. Penggunaan Asisten Kecerdasan Artifisial
 | Asisten AI | Kegunaan |
 |---|---|
-| Claude (Anthropic) | Membantu menulis kode backend (FastAPI) dan aplikasi Android (Kotlin/Compose), pengujian otomatis, peninjauan hasil uji di perangkat, pemindaian dependensi, dan penyusunan dokumentasi. Seluruh kode ditinjau dan diuji oleh tim. |
+| Claude (Anthropic) | Membantu menulis kode backend (FastAPI) dan aplikasi Android (Kotlin/Compose), pengujian otomatis, peninjauan hasil uji di perangkat, pemindaian dependensi, penyusunan dokumentasi, serta penyuntingan video demo. Seluruh kode ditinjau dan diuji oleh tim. |
+| Speechma | Menghasilkan suara narasi (text-to-speech) pada video demo. |
+
+Musik latar video demo: "Presentation" dari pustaka musik CapCut.
 
 ## 9. Tautan
 - Repository: https://github.com/akhdansh1/siagamagma
-- Video demo: [ISI]
+- Video demo: https://drive.google.com/file/d/1Jiyb5qbD9iQ4YKxID5LUubV0k9VEjtnU/view?usp=sharing
 - APK: [ISI]
 
 ## 10. Tim
@@ -96,5 +99,5 @@ Nama tim: **Rintis Kode**
 
 | Nama | Peran | Perguruan tinggi |
 |---|---|---|
-| Akhdan Shalahudin | Ketua tim | [ISI] |
-| [ISI] | [ISI] | [ISI] |
+| Akhdan Shalahudin | Ketua tim, Frontend Developer | Institut Teknologi Sains Bandung |
+| Muhammad Arfy Rafa Fakhrezie | Backend Developer | Institut Teknologi Sains Bandung |
