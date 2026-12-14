@@ -19,7 +19,7 @@ class DisasterRepository(private val api: SiagaApi) {
                 404 -> "Data tidak ditemukan."
                 422 -> "Lokasi di luar wilayah Indonesia."
                 429 -> "Terlalu banyak permintaan. Coba lagi sebentar."
-                503 -> "Data MAGMA belum tersedia. Coba beberapa saat lagi."
+                503 -> "Sumber data MAGMA sedang tidak dapat diakses. Data akan tampil kembali begitu akses pulih."
                 else -> "Server mengembalikan kesalahan (${e.code()})."
             }
         ))

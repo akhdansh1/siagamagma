@@ -86,6 +86,8 @@ class MockSource:
 
 
 async def volcano_detail(src: DataSource, volcanoes: list[Volcano], code: str) -> VolcanoDetail | None:
+    # Data dari cache disk berbentuk dict; ubah kembali ke model
+    volcanoes = [Volcano.model_validate(x) if isinstance(x, dict) else x for x in volcanoes]
     v = next((x for x in volcanoes if x.code == code), None)
     if v is None:
         return None

@@ -51,7 +51,10 @@ async def _cached(request: Request, cache: TTLCache, key: str, fetch: Callable[[
         log.warning("upstream gagal untuk %s: %s", key.split(":")[0], err)
         entry = cache.peek(key)
         if entry is None:
-            raise HTTPException(status_code=503, detail="Data MAGMA belum tersedia. Coba beberapa saat lagi.")
+            raise HTTPException(
+                status_code=503,
+                detail="Sumber data MAGMA sedang tidak dapat diakses. Data akan tampil kembali begitu akses pulih.",
+            )
         # Tetap tampilkan data lama, tapi DITANDAI tidak terkini
         meta = _meta(request, cache, entry, True, "Gagal memperbarui dari MAGMA, menampilkan data terakhir")
     if entry.value is None:

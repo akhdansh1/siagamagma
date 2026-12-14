@@ -48,8 +48,14 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.settings = settings
-        app.state.cache = TTLCache(settings.cache_ttl_seconds, max_entries=50)
-        app.state.detail_cache = TTLCache(settings.detail_cache_ttl_seconds, max_entries=200)
+        mode = settings.magma_mode
+        store = settings.cache_store_path
+        # Daftar & laporan disimpan ke disk; zona lokasi TIDAK (berisi koordinat pengguna)
+        app.state.cache = TTLCache(settings.cache_ttl_seconds, max_entries=50, persist_path=store, mode=mode)
+        app.state.detail_cache = TTLCache(
+            settings.detail_cache_ttl_seconds, max_entries=200,
+            persist_path=store.replace(".json", "_detail.json") if store else None, mode=mode,
+        )
         app.state.location_cache = TTLCache(settings.location_cache_ttl_seconds, max_entries=5000)
         app.state.magma = MagmaClient(settings, transport=transport)
         app.state.source = LiveSource(app.state.magma) if settings.magma_mode == "live" else MockSource()
@@ -92,6 +98,7 @@ def create_app(settings: Settings | None = None, transport=None) -> FastAPI:
             "has_token": m.has_token,  # hanya boolean, token TIDAK pernah dikirim
             "token_expired_at": m.store.expired_at,
             "login_allowed_in_seconds": m.seconds_until_login_allowed(),
+            "upstream_blocked_seconds": m.seconds_blocked(),  # >0 = firewall MAGMA memblokir, sedang jeda
             "cache": request.app.state.cache.stats(),
         }
 

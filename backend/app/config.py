@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     # Data cache yang lebih tua dari ini ditandai kedaluwarsa (Ketentuan Teknis 8.4)
     stale_after_seconds: int = 900
 
+    # Kalau firewall (WAF) ESDM memblokir, berhenti total selama ini sebelum mencoba lagi
+    waf_backoff_seconds: int = 21600
+    # Data terakhir yang berhasil diambil disimpan ke disk agar tetap tampil (ditandai kedaluwarsa) setelah restart
+    cache_store_path: str = ".cache_store.json"
+
     token_store_path: str = ".token_store.json"
     http_timeout_seconds: float = 20.0
 
