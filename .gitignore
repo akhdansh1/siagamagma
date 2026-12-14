@@ -24,3 +24,4 @@ captures/
 
 # Kunci rilis Android
 keystore.properties
+.cache_store*.json

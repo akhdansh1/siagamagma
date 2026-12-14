@@ -352,3 +352,99 @@ def test_rate_limit_dipisah_per_ip_asli(tmp_path):
         a = [c.get("/health", headers={"X-Forwarded-For": "36.1.1.1"}).status_code for _ in range(2)]
         b = c.get("/health", headers={"X-Forwarded-For": "36.2.2.2"}).status_code
     assert a == [200, 200] and b == 200
+
+
+# ---------- blokir firewall (WAF) ESDM, 14 Des ----------
+
+WAF_HTML = ("<html><head><title>Request Rejected</title></head><body>Mohon Maaf<br>Sistem Kami mengindikasikan "
+            "adanya aktivitas mencurigakan pada perangkat dan atau jaringan yang Anda gunakan</body></html>")
+
+
+class WafMagma(FakeMagma):
+    def __init__(self):
+        super().__init__()
+        self.waf = False
+        self.waf_login = False
+
+    def __call__(self, request):
+        path = request.url.path.removeprefix("/data/api")
+        if (self.waf and path != "/login/stakeholder") or (self.waf_login and path == "/login/stakeholder"):
+            self.calls.append(path)
+            return httpx.Response(403, headers={"content-type": "text/html"}, text=WAF_HTML)
+        return super().__call__(request)
+
+
+def test_waf_tidak_membuang_token_dan_tidak_login_ulang(tmp_path):
+    fake = WafMagma()
+    with live(tmp_path, fake) as c:
+        c.get("/api/v1/gempa")                       # login + 1 call, token tersimpan
+        fake.waf = True
+        c.app.state.cache._data.clear()
+        assert c.get("/api/v1/gerakan-tanah").status_code == 503
+        h = c.get("/health").json()
+    assert fake.logins == 1                          # tidak ada login ulang
+    assert h["has_token"] is True                    # token TIDAK dibuang
+    assert h["upstream_blocked_seconds"] > 0
+
+
+def test_waf_jeda_total_dan_bertahan_saat_restart(tmp_path):
+    fake = WafMagma()
+    with live(tmp_path, fake) as c:
+        c.get("/api/v1/gempa")
+        fake.waf = True
+        c.get("/api/v1/gerakan-tanah")               # kena blokir -> jeda
+        n = len(fake.calls)
+        for _ in range(3):
+            c.get("/api/v1/gunungapi")
+            c.get("/api/v1/lokasi-saya", params={"lat": -6.3, "lon": 107.15})
+        assert len(fake.calls) == n                  # selama jeda: nol request ke MAGMA
+    with live(tmp_path, fake) as c:                  # restart server
+        c.get("/api/v1/gunungapi")
+        assert c.get("/health").json()["upstream_blocked_seconds"] > 0
+    assert len(fake.calls) == n
+
+
+def test_waf_saat_login_juga_jeda(tmp_path):
+    fake = WafMagma()
+    fake.waf_login = True
+    with live(tmp_path, fake) as c:
+        assert c.get("/api/v1/gunungapi").status_code == 503
+        assert c.get("/health").json()["upstream_blocked_seconds"] > 0
+        before = len(fake.calls)
+        c.get("/api/v1/gempa")
+    assert len(fake.calls) == before
+
+
+def test_penolakan_json_403_tetap_dianggap_token_ditolak(tmp_path):
+    from app.magma_client import is_waf_block
+    assert is_waf_block(httpx.Response(403, headers={"content-type": "text/html"}, text=WAF_HTML))
+    assert not is_waf_block(httpx.Response(403, json={"message": "Forbidden"}))
+    assert not is_waf_block(httpx.Response(200, text="ok"))
+
+
+def test_data_terakhir_tetap_tampil_setelah_restart(tmp_path):
+    fake = WafMagma()
+    with live(tmp_path, fake) as c:
+        assert c.get("/api/v1/gunungapi").status_code == 200   # data asli tersimpan ke disk
+    fake.waf = True
+    with live(tmp_path, fake) as c:                            # restart + akses terblokir
+        c.app.state.cache._data["gunungapi"].fetched_at -= 10_000
+        body = c.get("/api/v1/gunungapi").json()
+    assert len(body["data"]) == 69
+    assert body["meta"]["is_stale"] is True and body["meta"]["is_sample"] is False
+
+
+def test_cache_mode_mock_tidak_pernah_dimuat_di_live(tmp_path):
+    with mock(tmp_path) as c:
+        c.get("/api/v1/gunungapi")                             # cache mock tersimpan
+    fake = WafMagma()
+    fake.waf_login = True
+    with live(tmp_path, fake) as c:
+        assert c.get("/api/v1/gunungapi").status_code == 503   # bukan data contoh berlabel resmi
+
+
+def test_pesan_503_jelas(tmp_path):
+    fake = WafMagma()
+    fake.waf_login = True
+    with live(tmp_path, fake) as c:
+        assert "tidak dapat diakses" in c.get("/api/v1/gempa").json()["detail"]
